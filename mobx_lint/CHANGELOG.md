@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 1.2.1
+
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+
 ## 2026-09-11
 
 ### Changes

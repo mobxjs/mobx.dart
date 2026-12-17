@@ -3,6 +3,47 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-17
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`flutter_mobx` - `v2.4.1`](#flutter_mobx---v241)
+ - [`mobx` - `v2.7.1`](#mobx---v271)
+ - [`mobx_codegen` - `v2.8.1`](#mobx_codegen---v281)
+ - [`mobx_lint` - `v1.2.1`](#mobx_lint---v121)
+
+---
+
+#### `flutter_mobx` - `v2.4.1`
+
+ - **FIX**(flutter_mobx): mark `Observer` dirty immediately during `SchedulerPhase.transientCallbacks` and `SchedulerPhase.midFrameMicrotasks` (#1096).
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+
+#### `mobx` - `v2.7.1`
+
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+ - **DOCS**: fix Quick Start Guide links and reaction API documentation.
+
+#### `mobx_codegen` - `v2.8.1`
+
+ - **FIX**(mobx_codegen): allow analyzer 14 and restore wider dependency ranges (#1086).
+ - **FIX**(mobx_codegen): apply first `null` write to nullable `late` observables (#1069).
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+
+#### `mobx_lint` - `v1.2.1`
+
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+
+
+
 ## 2026-09-11
 
 ### Changes

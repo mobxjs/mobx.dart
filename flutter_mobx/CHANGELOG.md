@@ -1,3 +1,8 @@
+## 2.4.1
+
+ - **FIX**(flutter_mobx): mark `Observer` dirty immediately during `SchedulerPhase.transientCallbacks` and `SchedulerPhase.midFrameMicrotasks` so observable updates inside `Ticker` / animation callbacks rebuild in the same frame (#1096).
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+
 ## 2.4.0
 
  - **REFACTOR**: simplify constructors and update analysis exclusions.

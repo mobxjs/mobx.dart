@@ -1,3 +1,8 @@
+## 2.7.1
+
+ - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
+ - **DOCS**: fix Quick Start Guide links and reaction API documentation.
+
 ## 2.7.0
 
  - **FIX**(mobx): fix analyzer infos on beta channel (super parameters + collection contains) (#1081).
