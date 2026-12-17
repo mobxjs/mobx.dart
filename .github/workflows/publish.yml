@@ -50,7 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish_flutter_packages:
-    needs: publish_core
+    needs: [publish_core, publish_dart_packages]
     runs-on: ubuntu-latest
 
     strategy:
