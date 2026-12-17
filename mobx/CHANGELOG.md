@@ -1,3 +1,7 @@
+## 2.8.1
+
+ - **DOCS**(mobx): overhaul package README with reactive architecture diagrams (`mobx-reactive-flow.svg`, `mobx-fine-grained-collections.svg`, `mobx-computed-async.svg`), core vocabulary glossary, Dart 3 examples for MobX 2.8 features, and updated `mobx.vyuh.tech` links and `for-the-badge` badges.
+
 ## 2.8.0
 
  - **PERF**(mobx): fine-grained per-key `ObservableMap` and per-element `ObservableSet` tracking (100x+ speedup on scaled keyed/membership updates).

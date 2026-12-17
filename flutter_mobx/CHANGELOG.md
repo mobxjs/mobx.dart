@@ -1,3 +1,7 @@
+## 2.5.1
+
+ - **DOCS**(flutter_mobx): overhaul package README with reactive primitives diagram (`flutter-mobx-widgets.svg`), `ObserverCustomPainter` and frame-phase lifecycle guides, updated `mobx.vyuh.tech` links, and `for-the-badge` badges.
+
 ## 2.5.0
 
  - **FEAT**(flutter_mobx): add `ObserverCustomPainter` (and `ObserverCustomPainter.builder`) for reactive canvas-only repaints with automatic reaction disposal on detach (#908).
