@@ -4,7 +4,7 @@ description: "MobX is a library for reactively managing the state of your applic
 
 repository: https://github.com/mobxjs/mobx.dart
 issue_tracker: https://github.com/mobxjs/mobx.dart/issues
-homepage: https://mobx.netlify.app
+homepage: https://mobx.vyuh.tech
 topics:
   - reactive-programming
   - state-management

@@ -6,7 +6,7 @@ version: 2.4.0
 
 repository: https://github.com/mobxjs/mobx.dart
 issue_tracker: https://github.com/mobxjs/mobx.dart/issues
-homepage: https://mobx.netlify.app
+homepage: https://mobx.vyuh.tech
 topics:
   - reactive-programming
   - state-management
