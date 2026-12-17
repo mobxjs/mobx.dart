@@ -1,3 +1,9 @@
+## 2.5.0
+
+ - **FEAT**(flutter_mobx): add `ObserverCustomPainter` (and `ObserverCustomPainter.builder`) for reactive canvas-only repaints with automatic reaction disposal on detach (#908).
+ - **PERF**(flutter_mobx): lazily parse `Observer.debugConstructingStackFrame` with early-exit line scanning to remove debug-mode rebuild overhead (#705).
+ - **CHORE**: depend on `mobx: ^2.8.0`.
+
 ## 2.4.1
 
  - **FIX**(flutter_mobx): mark `Observer` dirty immediately during `SchedulerPhase.transientCallbacks` and `SchedulerPhase.midFrameMicrotasks` so observable updates inside `Ticker` / animation callbacks rebuild in the same frame (#1096).

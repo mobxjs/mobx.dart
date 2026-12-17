@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-17 (v2.8.0 / v2.5.0)
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`mobx` - `v2.8.0`](#mobx---v280)
+ - [`flutter_mobx` - `v2.5.0`](#flutter_mobx---v250)
+
+---
+
+#### `mobx` - `v2.8.0`
+
+ - **PERF**(mobx): fine-grained per-key `ObservableMap` & per-element `ObservableSet` tracking, single-observer fast path, flat indexed observer storage, zero-`Set` dependency binding, and zero-allocation `runInAction` / reaction effects.
+ - **FEAT**(mobx): `Computed.requiresReaction` (#974), `Computed.onDispose` / `dispose()` (#860), reaction/autorun `debounce` + `cancelPending()` (#774, #874, #101), custom `equals` on collections, collection spy events (#885, #915), `ObservableQueue` (#887), and `ComputedAsync` (#711, #856).
+
+#### `flutter_mobx` - `v2.5.0`
+
+ - **FEAT**(flutter_mobx): `ObserverCustomPainter` for reactive canvas-only repaints (#908).
+ - **PERF**(flutter_mobx): lazy & early-exit `Observer.debugConstructingStackFrame` parsing (#705).
+
+
+
 ## 2026-12-17
 
 ### Changes

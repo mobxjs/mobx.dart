@@ -1,3 +1,15 @@
+## 2.8.0
+
+ - **PERF**(mobx): fine-grained per-key `ObservableMap` and per-element `ObservableSet` tracking (100x+ speedup on scaled keyed/membership updates).
+ - **PERF**(mobx): single-observer fast path, flat indexed observer storage, zero-`Set` dependency binding, and zero-allocation `runInAction` / reaction effect hot paths (1.4x–2.8x faster propagation & updates).
+ - **FEAT**(mobx): add `Computed.requiresReaction` and `ReactiveConfig.requiresReaction` (#974).
+ - **FEAT**(mobx): add `Computed.onDispose` callback and explicit `Computed.dispose()` (#860).
+ - **FEAT**(mobx): add true `debounce` option on `reaction` and `autorun`, plus `ReactionDisposer.cancelPending()` (#774, #874, #101).
+ - **FEAT**(mobx): add custom `equals` comparator on `ObservableList`, `ObservableMap`, `ObservableSet`, and `ObservableQueue`.
+ - **FEAT**(mobx): add collection spy events (`ObservableListSpyEvent`, `ObservableMapSpyEvent`, `ObservableSetSpyEvent`, `ObservableQueueSpyEvent`) (#885, #915).
+ - **FEAT**(mobx): add `ObservableQueue` and `Queue.asObservable()` extension (#887).
+ - **FEAT**(mobx): add `ComputedAsync` / `computedAsync` reactive async derivation with stale-result cancellation, `keepPreviousValue`, and `debounce` (#711, #856).
+
 ## 2.7.1
 
  - **CHORE**: update package `homepage` URL to `https://mobx.vyuh.tech`.
