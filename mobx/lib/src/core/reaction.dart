@@ -43,7 +43,7 @@ class ReactionImpl with DebugCreationStack implements Reaction {
   final String name;
 
   @override
-  Set<Atom>? _newObservables;
+  List<Atom>? _newObservables;
 
   @override
   int _trackingId = 0;

@@ -17,7 +17,18 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
   ///
   /// [keepAlive]
   /// This avoids suspending computed values when they are not being observed by anything.
-  /// Can potentially create memory leaks.
+  /// Can potentially create memory leaks; call [dispose] when done.
+  ///
+  /// [requiresReaction]
+  /// When true, reading this computed value outside a reactive context (while
+  /// unobserved and not [keepAlive]) throws a [MobXException] instead of
+  /// performing an uncached recomputation. Overrides [ReactiveConfig.requiresReaction].
+  ///
+  /// [onDispose]
+  /// Optional cleanup callback invoked with the previous value whenever this
+  /// computed produces a new value, suspends after losing all observers, or is
+  /// explicitly disposed via [dispose]. Useful for releasing heavyweight derived
+  /// resources (e.g. images, controllers, subscriptions).
   ///
   /// ```
   /// var x = Observable(10);
@@ -41,26 +52,39 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
     ReactiveContext? context,
     EqualityComparer<T>? equals,
     bool? keepAlive,
+    bool? requiresReaction,
+    void Function(T value)? onDispose,
   }) => Computed._(
     context ?? mainContext,
     fn,
     name: name,
     equals: equals,
     keepAlive: keepAlive,
+    requiresReaction: requiresReaction,
+    onDispose: onDispose,
   );
 
   Computed._(
     super.context,
     this._fn, {
-    String? name,
+    super.name,
     this.equals,
     bool? keepAlive,
+    bool? requiresReaction,
+    void Function(T value)? onDispose,
   }) : _keepAlive = keepAlive ?? false,
-       super._(name: name ?? context.nameFor('Computed'));
+       _requiresReaction = requiresReaction,
+       _onDispose = onDispose,
+       super._();
+
+  @override
+  String get _namePrefix => 'Computed';
 
   final EqualityComparer<T>? equals;
 
   final bool _keepAlive;
+  final bool? _requiresReaction;
+  final void Function(T value)? _onDispose;
 
   @override
   MobXCaughtException? _errorValue;
@@ -73,7 +97,7 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
   List<Atom> _observables = const [];
 
   @override
-  Set<Atom>? _newObservables;
+  List<Atom>? _newObservables;
 
   @override
   int _trackingId = 0;
@@ -88,8 +112,31 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
   DerivationState _dependenciesState = DerivationState.notTracking;
 
   T? _value;
+  bool _hasValue = false;
 
   bool _isComputing = false;
+
+  void _disposeCurrentValue() {
+    if (_hasValue) {
+      final oldValue = _value as T;
+      _value = null;
+      _hasValue = false;
+      final disposer = _onDispose;
+      if (disposer != null) {
+        _context.untracked(() => disposer(oldValue));
+      }
+    }
+  }
+
+  /// Explicitly clears tracked dependencies and invokes [onDispose] (if set)
+  /// for the cached value. Useful for cleaning up `keepAlive: true` computeds.
+  void dispose() {
+    _context
+      ..startBatch()
+      ..clearObservables(this)
+      ..endBatch();
+    _disposeCurrentValue();
+  }
 
   @override
   T get value {
@@ -99,8 +146,15 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
       );
     }
 
-    if (!_context.isWithinBatch && _observers.isEmpty && !_keepAlive) {
-      if (_context._shouldCompute(this)) {
+    if (!_context.isWithinBatch && !hasObservers && !_keepAlive) {
+      final requiresRxn = _requiresReaction ?? _context.config.requiresReaction;
+      if (requiresRxn && !_context.isComputingDerivation()) {
+        throw MobXException(
+          'Computed value "$name" cannot be read outside a reactive context when requiresReaction is true.',
+        );
+      }
+      if (_dependenciesState != DerivationState.upToDate &&
+          _context._shouldCompute(this)) {
         _context.startBatch();
         try {
           _value = computeValue(track: false);
@@ -110,15 +164,17 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
       }
     } else {
       reportObserved();
-      if (_context._shouldCompute(this)) {
+      if (_dependenciesState != DerivationState.upToDate &&
+          _context._shouldCompute(this)) {
         if (_trackAndCompute()) {
           _context._propagateChangeConfirmed(this);
         }
       }
     }
 
-    if (_context._hasCaughtException(this)) {
-      Error.throwWithStackTrace(_errorValue!, _errorValue!._stackTrace);
+    final error = _errorValue;
+    if (error != null) {
+      Error.throwWithStackTrace(error, error._stackTrace);
     }
 
     return _value as T;
@@ -153,7 +209,7 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
   void _suspend() {
     if (!_keepAlive) {
       _context.clearObservables(this);
-      _value = null;
+      _disposeCurrentValue();
     }
   }
 
@@ -189,7 +245,19 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
     }
 
     if (changed) {
-      _value = newValue;
+      final hadValue = _hasValue;
+      final disposer = _onDispose;
+      final hasException = _errorValue != null;
+      if (hasException) {
+        _value = null;
+        _hasValue = false;
+      } else {
+        _value = newValue;
+        _hasValue = true;
+      }
+      if (hadValue && disposer != null) {
+        _context.untracked(() => disposer(oldValue as T));
+      }
     }
 
     return changed;

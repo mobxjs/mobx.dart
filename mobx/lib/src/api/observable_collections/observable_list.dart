@@ -24,17 +24,27 @@ class ObservableList<T>
         // ignore: prefer_mixin
         ListMixin<T>
     implements Listenable<ListChange<T>> {
-  ObservableList({ReactiveContext? context, String? name})
-    : this._wrap(context, _observableListAtom<T>(context, name), []);
+  ObservableList({
+    ReactiveContext? context,
+    String? name,
+    EqualityComparer<T>? equals,
+  }) : this._wrapWithEquals(
+         context,
+         _observableListAtom<T>(context, name),
+         [],
+         equals: equals,
+       );
 
   ObservableList.of(
     Iterable<T> elements, {
     ReactiveContext? context,
     String? name,
-  }) : this._wrap(
+    EqualityComparer<T>? equals,
+  }) : this._wrapWithEquals(
          context,
          _observableListAtom<T>(context, name),
          List<T>.of(elements, growable: true),
+         equals: equals,
        );
 
   ObservableList._wrap(
@@ -42,11 +52,25 @@ class ObservableList<T>
     this._atom,
     this._list, [
     this._notificationSource,
-  ]) : _context = context ?? mainContext;
+  ]) : _context = context ?? mainContext,
+       _equals = null;
+
+  ObservableList._wrapWithEquals(
+    ReactiveContext? context,
+    this._atom,
+    this._list, {
+    ObservableList<dynamic>? notificationSource,
+    EqualityComparer<T>? equals,
+  }) : _context = context ?? mainContext,
+       _notificationSource = notificationSource,
+       _equals = equals;
 
   final ReactiveContext _context;
   final Atom _atom;
   final List<T> _list;
+  final EqualityComparer<T>? _equals;
+
+  bool _areEqual(T? a, T? b) => _equals != null ? _equals(a, b) : a == b;
 
   List<T> get nonObservableInner => _list;
 
@@ -111,7 +135,7 @@ class ObservableList<T>
     _context.conditionallyRunInAction(() {
       final oldValue = _list[index];
 
-      if (oldValue != value) {
+      if (!_areEqual(oldValue, value)) {
         _list[index] = value;
         _notifyElementUpdate(index, value, oldValue);
       }
@@ -182,14 +206,20 @@ class ObservableList<T>
   }
 
   @override
-  Map<int, T> asMap() => ObservableMap._wrap(_context, _list.asMap(), _atom);
+  Map<int, T> asMap() => ObservableMap._wrap(
+    _context,
+    _list.asMap(),
+    _atom,
+    equals: _equals,
+  );
 
   @override
-  List<R> cast<R>() => ObservableList<R>._wrap(
+  List<R> cast<R>() => ObservableList<R>._wrapWithEquals(
     _context,
     _atom,
     _list.cast<R>(),
-    _notificationSource ?? this,
+    notificationSource: _notificationSource ?? this,
+    equals: _equals == null ? null : (R? a, R? b) => _equals(a as T?, b as T?),
   );
 
   @override
@@ -204,7 +234,7 @@ class ObservableList<T>
   set first(T value) {
     _context.conditionallyRunInAction(() {
       final oldValue = _list.first;
-      if (oldValue != value) {
+      if (!_areEqual(oldValue, value)) {
         _list.first = value;
         _notifyElementUpdate(0, value, oldValue);
       }
@@ -215,7 +245,10 @@ class ObservableList<T>
   void clear() {
     _context.conditionallyRunInAction(() {
       if (_list.isNotEmpty) {
-        final oldItems = _list.toList(growable: false);
+        final oldItems =
+            (_hasListeners || _context.isSpyEnabled)
+                ? _list.toList(growable: false)
+                : null;
         _list.clear();
         _notifyRangeUpdate(0, null, oldItems);
       }
@@ -419,11 +452,20 @@ class ObservableList<T>
       if (_list.isNotEmpty) {
         final oldList = _list.toList(growable: false);
         _list.shuffle(random);
+        if (!_hasListeners && !_context.isSpyEnabled) {
+          for (var i = 0; i < _list.length; ++i) {
+            if (!_areEqual(_list[i], oldList[i])) {
+              _atom.reportChanged();
+              return;
+            }
+          }
+          return;
+        }
         final changes = <ElementChange<T>>[];
         for (var i = 0; i < _list.length; ++i) {
           final oldValue = oldList[i];
           final newValue = _list[i];
-          if (newValue != oldValue) {
+          if (!_areEqual(newValue, oldValue)) {
             changes.add(
               ElementChange(index: i, oldValue: oldValue, newValue: newValue),
             );
@@ -442,11 +484,20 @@ class ObservableList<T>
       if (_list.isNotEmpty) {
         final oldList = _list.toList(growable: false);
         _list.sort(compare);
+        if (!_hasListeners && !_context.isSpyEnabled) {
+          for (var i = 0; i < _list.length; ++i) {
+            if (!_areEqual(_list[i], oldList[i])) {
+              _atom.reportChanged();
+              return;
+            }
+          }
+          return;
+        }
         final changes = <ElementChange<T>>[];
         for (var i = 0; i < _list.length; ++i) {
           final oldValue = oldList[i];
           final newValue = _list[i];
-          if (newValue != oldValue) {
+          if (!_areEqual(newValue, oldValue)) {
             changes.add(
               ElementChange(index: i, oldValue: oldValue, newValue: newValue),
             );
@@ -493,6 +544,19 @@ class ObservableList<T>
     T? oldValue, {
     OperationType type = OperationType.update,
   }) {
+    if (_context.isSpyEnabled) {
+      _context.spyReport(
+        ObservableListSpyEvent(
+          this,
+          name: name,
+          operation: type,
+          index: index,
+          newValue: newValue,
+          oldValue: oldValue,
+        ),
+      );
+    }
+
     _atom.reportChanged();
 
     if (!_hasListeners) return;
@@ -513,6 +577,19 @@ class ObservableList<T>
   }
 
   void _notifyElementsUpdate(final List<ElementChange<T>> elementChanges) {
+    if (_context.isSpyEnabled) {
+      _context.spyReport(
+        ObservableListSpyEvent(
+          this,
+          name: name,
+          operation:
+              elementChanges.length == 1
+                  ? elementChanges.first.type
+                  : OperationType.update,
+        ),
+      );
+    }
+
     _atom.reportChanged();
 
     if (!_hasListeners) return;
@@ -523,6 +600,25 @@ class ObservableList<T>
   }
 
   void _notifyRangeUpdate(int index, List<T>? newValues, List<T>? oldValues) {
+    if (_context.isSpyEnabled) {
+      final op =
+          newValues != null && oldValues == null
+              ? OperationType.add
+              : newValues == null && oldValues != null
+              ? OperationType.remove
+              : OperationType.update;
+      _context.spyReport(
+        ObservableListSpyEvent(
+          this,
+          name: name,
+          operation: op,
+          index: index,
+          added: newValues,
+          removed: oldValues,
+        ),
+      );
+    }
+
     _atom.reportChanged();
 
     if (!_hasListeners) return;

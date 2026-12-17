@@ -104,6 +104,83 @@ class EndedSpyEvent extends SpyEvent {
   }) : super._(null, isEnd: true);
 }
 
+/// Spy event emitted when an [ObservableList] is mutated.
+class ObservableListSpyEvent extends SpyEvent {
+  ObservableListSpyEvent(
+    super.object, {
+    required super.name,
+    required this.operation,
+    this.index,
+    this.newValue,
+    this.oldValue,
+    this.added,
+    this.removed,
+  }) : super._(type: 'observable-list', isStart: true, isEnd: true);
+
+  final OperationType operation;
+  final int? index;
+  final dynamic newValue;
+  final dynamic oldValue;
+  final List<dynamic>? added;
+  final List<dynamic>? removed;
+
+  @override
+  String toString() => '${super.toString()} (${operation.name})';
+}
+
+/// Spy event emitted when an [ObservableMap] is mutated.
+class ObservableMapSpyEvent extends SpyEvent {
+  ObservableMapSpyEvent(
+    super.object, {
+    required super.name,
+    required this.operation,
+    this.key,
+    this.newValue,
+    this.oldValue,
+  }) : super._(type: 'observable-map', isStart: true, isEnd: true);
+
+  final OperationType operation;
+  final dynamic key;
+  final dynamic newValue;
+  final dynamic oldValue;
+
+  @override
+  String toString() =>
+      '${super.toString()} (${operation.name} key=$key, newValue=$newValue, oldValue=$oldValue)';
+}
+
+/// Spy event emitted when an [ObservableSet] is mutated.
+class ObservableSetSpyEvent extends SpyEvent {
+  ObservableSetSpyEvent(
+    super.object, {
+    required super.name,
+    required this.operation,
+    this.value,
+  }) : super._(type: 'observable-set', isStart: true, isEnd: true);
+
+  final OperationType operation;
+  final dynamic value;
+
+  @override
+  String toString() => '${super.toString()} (${operation.name} value=$value)';
+}
+
+/// Spy event emitted when an [ObservableQueue] is mutated.
+class ObservableQueueSpyEvent extends SpyEvent {
+  ObservableQueueSpyEvent(
+    super.object, {
+    required super.name,
+    required this.operation,
+    this.value,
+  }) : super._(type: 'observable-queue', isStart: true, isEnd: true);
+
+  final OperationType operation;
+  final dynamic value;
+
+  @override
+  String toString() => '${super.toString()} (${operation.name} value=$value)';
+}
+
 /// Utility function that only invokes the given [fn] once.
 void Function() _once(Function fn) {
   var invoked = false;

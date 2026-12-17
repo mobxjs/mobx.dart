@@ -25,23 +25,40 @@ class ObservableMap<K, V>
         // ignore:prefer_mixin
         MapMixin<K, V>
     implements Listenable<MapChange<K, V>> {
-  ObservableMap({ReactiveContext? context, String? name})
-    : _context = context ?? mainContext,
-      _atom = _observableMapAtom<K, V>(context, name),
-      _map = <K, V>{};
+  ObservableMap({
+    ReactiveContext? context,
+    String? name,
+    EqualityComparer<V>? equals,
+  }) : _context = context ?? mainContext,
+       _atom = _observableMapAtom<K, V>(context, name),
+       _map = <K, V>{},
+       _equals = equals,
+       _enableFineGrainedTracking = true,
+       _keyAtomOwner = null;
 
-  ObservableMap.of(Map<K, V> other, {ReactiveContext? context, String? name})
-    : _context = context ?? mainContext,
-      _atom = _observableMapAtom<K, V>(context, name),
-      _map = Map.of(other);
+  ObservableMap.of(
+    Map<K, V> other, {
+    ReactiveContext? context,
+    String? name,
+    EqualityComparer<V>? equals,
+  }) : _context = context ?? mainContext,
+       _atom = _observableMapAtom<K, V>(context, name),
+       _map = Map.of(other),
+       _equals = equals,
+       _enableFineGrainedTracking = true,
+       _keyAtomOwner = null;
 
   ObservableMap.linkedHashMapFrom(
     Map<K, V> other, {
     ReactiveContext? context,
     String? name,
+    EqualityComparer<V>? equals,
   }) : _context = context ?? mainContext,
        _atom = _observableMapAtom<K, V>(context, name),
-       _map = LinkedHashMap.from(other);
+       _map = LinkedHashMap.from(other),
+       _equals = equals,
+       _enableFineGrainedTracking = true,
+       _keyAtomOwner = null;
 
   ObservableMap.splayTreeMapFrom(
     Map<K, V> other, {
@@ -50,15 +67,80 @@ class ObservableMap<K, V>
     bool Function(dynamic)? isValidKey,
     ReactiveContext? context,
     String? name,
+    EqualityComparer<V>? equals,
   }) : _context = context ?? mainContext,
        _atom = _observableMapAtom<K, V>(context, name),
-       _map = SplayTreeMap.from(other, compare, isValidKey);
+       _map = SplayTreeMap.from(other, compare, isValidKey),
+       _equals = equals,
+       _enableFineGrainedTracking = true,
+       _keyAtomOwner = null;
 
-  ObservableMap._wrap(this._context, this._map, this._atom);
+  ObservableMap._wrap(
+    this._context,
+    this._map,
+    this._atom, {
+    EqualityComparer<V>? equals,
+    bool enableFineGrainedTracking = false,
+    ObservableMap<dynamic, dynamic>? keyAtomOwner,
+  }) : _equals = equals,
+       _enableFineGrainedTracking = enableFineGrainedTracking,
+       _keyAtomOwner = keyAtomOwner;
 
   final ReactiveContext _context;
   final Atom _atom;
   final Map<K, V> _map;
+  final EqualityComparer<V>? _equals;
+  final bool _enableFineGrainedTracking;
+  final ObservableMap<dynamic, dynamic>? _keyAtomOwner;
+  Map<Object?, Atom>? _keyAtomsField;
+
+  Map<Object?, Atom>? get _activeKeyAtoms =>
+      _keyAtomOwner != null ? _keyAtomOwner._keyAtomsField : _keyAtomsField;
+
+  bool _areEqual(V? a, V? b) => _equals != null ? _equals(a, b) : a == b;
+
+  void _observeKey(Object? key) {
+    if (!_enableFineGrainedTracking) {
+      _atom.reportObserved();
+      return;
+    }
+    if (!_context.isComputingDerivation()) return;
+    final owner = _keyAtomOwner ?? this;
+    final atoms = owner._keyAtomsField ??= <Object?, Atom>{};
+    var keyAtom = atoms[key];
+    if (keyAtom == null) {
+      late final Atom created;
+      created = Atom(
+        context: _context,
+        name: '$name[$key]',
+        onUnobserved: () {
+          final current = owner._keyAtomsField;
+          if (current != null && identical(current[key], created)) {
+            current.remove(key);
+            if (current.isEmpty) owner._keyAtomsField = null;
+          }
+        },
+      );
+      atoms[key] = created;
+      keyAtom = created;
+    }
+    keyAtom.reportObserved();
+  }
+
+  void _notifyKeyChanged(Object? key) {
+    if (!_enableFineGrainedTracking) return;
+    _activeKeyAtoms?[key]?.reportChanged();
+  }
+
+  void _notifyAllKeysChanged() {
+    if (!_enableFineGrainedTracking) return;
+    final atoms = _activeKeyAtoms;
+    if (atoms == null || atoms.isEmpty) return;
+    final snapshot = atoms.values.toList(growable: false);
+    for (var i = 0; i < snapshot.length; i++) {
+      snapshot[i].reportChanged();
+    }
+  }
 
   Map<K, V> get nonObservableInner => _map;
 
@@ -76,7 +158,7 @@ class ObservableMap<K, V>
   V? operator [](Object? key) {
     _context.enforceReadPolicy(_atom);
 
-    _atom.reportObserved();
+    _observeKey(key);
 
     // Wrap in parentheses to avoid parsing conflicts when casting the key
     return _map[key];
@@ -85,24 +167,36 @@ class ObservableMap<K, V>
   @override
   void operator []=(K key, V value) {
     _context.conditionallyRunInAction(() {
-      final oldValue = _map[key];
-      var type = 'set';
+      final existed = _map.containsKey(key);
+      final oldValue = existed ? _map[key] : null;
 
-      if (_hasListeners) {
-        if (_map.containsKey(key)) {
-          type = 'update';
-        } else {
-          type = 'add';
-        }
-      }
-
-      if (!_map.containsKey(key) || value != oldValue) {
+      if (!existed || !_areEqual(value, oldValue)) {
         _map[key] = value;
-        _atom.reportChanged();
-        if (type == 'update') {
-          _reportUpdate(key, value, oldValue);
-        } else if (type == 'add') {
-          _reportAdd(key, value);
+
+        if (_context.isSpyEnabled) {
+          _context.spyReport(
+            ObservableMapSpyEvent(
+              this,
+              name: name,
+              operation: existed ? OperationType.update : OperationType.add,
+              key: key,
+              newValue: value,
+              oldValue: oldValue,
+            ),
+          );
+        }
+
+        if (!_enableFineGrainedTracking || !existed) {
+          _atom.reportChanged();
+        }
+        _notifyKeyChanged(key);
+
+        if (_hasListeners) {
+          if (existed) {
+            _reportUpdate(key, value, oldValue);
+          } else {
+            _reportAdd(key, value);
+          }
         }
       }
     }, _atom);
@@ -127,17 +221,33 @@ class ObservableMap<K, V>
   @override
   void clear() {
     _context.conditionallyRunInAction(() {
-      if (isEmpty) {
+      if (_map.isEmpty) {
         return;
       }
-      if (_hasListeners) {
+      if (_hasListeners || _context.isSpyEnabled) {
         final removed = Map<K, V>.from(_map);
         _map.clear();
-        removed.forEach(_reportRemove);
+        if (_context.isSpyEnabled) {
+          removed.forEach((key, value) {
+            _context.spyReport(
+              ObservableMapSpyEvent(
+                this,
+                name: name,
+                operation: OperationType.remove,
+                key: key,
+                oldValue: value,
+              ),
+            );
+          });
+        }
+        if (_hasListeners) {
+          removed.forEach(_reportRemove);
+        }
       } else {
         _map.clear();
       }
       _atom.reportChanged();
+      _notifyAllKeysChanged();
     }, _atom);
   }
 
@@ -145,27 +255,46 @@ class ObservableMap<K, V>
   Iterable<K> get keys => MapKeysIterable(_map.keys, _atom);
 
   @override
-  Map<RK, RV> cast<RK, RV>() =>
-      ObservableMap._wrap(_context, super.cast(), _atom);
+  Map<RK, RV> cast<RK, RV>() => ObservableMap._wrap(
+    _context,
+    super.cast(),
+    _atom,
+    equals:
+        _equals == null ? null : (RV? a, RV? b) => _equals(a as V?, b as V?),
+    enableFineGrainedTracking: _enableFineGrainedTracking,
+    keyAtomOwner: _keyAtomOwner ?? this,
+  );
 
   @override
   V? remove(Object? key) {
     V? value;
 
     _context.conditionallyRunInAction(() {
-      if (_hasListeners) {
-        if (_map.containsKey(key)) {
-          value = _map.remove(key);
-          _reportRemove(key as K?, value);
-          _atom.reportChanged();
-          return;
-        }
-
+      if (!_map.containsKey(key)) {
         value = null;
+        return;
       }
 
       value = _map.remove(key);
+
+      if (_context.isSpyEnabled) {
+        _context.spyReport(
+          ObservableMapSpyEvent(
+            this,
+            name: name,
+            operation: OperationType.remove,
+            key: key,
+            oldValue: value,
+          ),
+        );
+      }
+
+      if (_hasListeners) {
+        _reportRemove(key as K?, value);
+      }
+
       _atom.reportChanged();
+      _notifyKeyChanged(key);
     }, _atom);
 
     return value;
@@ -199,7 +328,7 @@ class ObservableMap<K, V>
   bool containsKey(Object? key) {
     _context.enforceReadPolicy(_atom);
 
-    _atom.reportObserved();
+    _observeKey(key);
     return _map.containsKey(key);
   }
 

@@ -8,12 +8,30 @@ import 'package:mobx/src/core.dart';
 /// Giving a [name] makes it easier to identify this action during debugging. You can also run this in a
 /// custom [context]. By default the `mainContext` will be used.
 T runInAction<T>(T Function() fn, {String? name, ReactiveContext? context}) {
-  final controller = ActionController(name: name, context: context);
-  final info = controller.startAction();
+  final ctx = context ?? mainContext;
+  if (ctx.isSpyEnabled ||
+      (!identical(ctx, mainContext) && ctx.runtimeType != ReactiveContext)) {
+    final controller = ActionController(name: name, context: ctx);
+    final info = controller.startAction();
+    try {
+      return fn();
+    } finally {
+      controller.endAction(info);
+    }
+  }
+
+  final prevDerivation = ctx.startUntracked();
+  ctx.startBatch();
+  final prevAllowStateChanges = ctx.startAllowStateChanges(allow: true);
   try {
     return fn();
   } finally {
-    controller.endAction(info);
+    ctx.endAllowStateChanges(allow: prevAllowStateChanges);
+    try {
+      ctx.endBatch();
+    } finally {
+      ctx.endUntracked(prevDerivation);
+    }
   }
 }
 

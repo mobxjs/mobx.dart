@@ -9,6 +9,7 @@ import 'package:mobx/src/core.dart';
 /// Optional configuration:
 /// * [name]: debug name for this reaction
 /// * [delay]: Number of milliseconds that can be used to throttle the effect function. If zero (default), no throttling happens.
+/// * [debounce]: Number of milliseconds to debounce re-runs. Unlike [delay] (which throttles), each invalidation resets the timer so the reaction only runs after changes pause for [debounce] ms. Cannot be combined with [delay] or [scheduler].
 /// * [context]: the [ReactiveContext] to use. By default the [mainContext] is used.
 /// * [scheduler]: Set a custom scheduler to determine how re-running the autorun function should be scheduled. It takes a function that should be invoked at some point in the future.
 /// * [onError]: By default, any exception thrown inside an reaction will be logged, but not further thrown. This is to make sure that an exception in one reaction does not prevent the scheduled execution of other, possibly unrelated reactions. This also allows reactions to recover from exceptions. Throwing an exception does not break the tracking done by MobX, so subsequent runs of the reaction might complete normally again if the cause for the exception is removed. This option allows overriding that behavior. It is possible to set a global error handler or to disable catching errors completely using [ReactiveConfig].
@@ -32,6 +33,7 @@ ReactionDisposer autorun(
   Function(Reaction) fn, {
   String? name,
   int? delay,
+  int? debounce,
   ReactiveContext? context,
   Timer Function(void Function())? scheduler,
   void Function(Object, Reaction)? onError,
@@ -40,6 +42,7 @@ ReactionDisposer autorun(
   fn,
   name: name,
   delay: delay,
+  debounce: debounce,
   scheduler: scheduler,
   onError: onError,
 );
@@ -50,6 +53,7 @@ ReactionDisposer autorun(
 /// Optional configuration:
 /// * [name]: debug name for this reaction
 /// * [delay]: Number of milliseconds that can be used to throttle the effect function. If zero (default), no throttling happens.
+/// * [debounce]: Number of milliseconds to debounce re-runs. Unlike [delay] (which throttles), each invalidation resets the timer so the reaction only runs after changes pause for [debounce] ms. Cannot be combined with [delay] or [scheduler].
 /// * [context]: the [ReactiveContext] to use. By default the [mainContext] is used.
 /// * [scheduler]: Set a custom scheduler to determine how re-running the autorun function should be scheduled. It takes a function that should be invoked at some point in the future.
 /// * [onError]: By default, any exception thrown inside an reaction will be logged, but not further thrown. This is to make sure that an exception in one reaction does not prevent the scheduled execution of other, possibly unrelated reactions. This also allows reactions to recover from exceptions. Throwing an exception does not break the tracking done by MobX, so subsequent runs of the reaction might complete normally again if the cause for the exception is removed. This option allows overriding that behavior. It is possible to set a global error handler or to disable catching errors completely using [ReactiveConfig].
@@ -72,6 +76,7 @@ ReactionDisposer reaction<T>(
   void Function(T) effect, {
   String? name,
   int? delay,
+  int? debounce,
   bool? fireImmediately,
   EqualityComparer<T>? equals,
   ReactiveContext? context,
@@ -83,6 +88,7 @@ ReactionDisposer reaction<T>(
   effect,
   name: name,
   delay: delay,
+  debounce: debounce,
   equals: equals,
   fireImmediately: fireImmediately,
   onError: onError,

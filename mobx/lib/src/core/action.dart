@@ -50,6 +50,9 @@ class Action with DebugCreationStack {
     try {
       // Invoke the actual function
       if (namedArgs == null) {
+        if (args.isEmpty && _fn is dynamic Function()) {
+          return _fn();
+        }
         return Function.apply(_fn, args);
       } else {
         // Convert to symbol-based named-args

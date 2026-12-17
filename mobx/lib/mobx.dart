@@ -46,7 +46,9 @@ export 'package:mobx/src/api/async.dart'
         FutureStatus,
         ObservableStream,
         StreamStatus,
-        AsyncAction;
+        AsyncAction,
+        ComputedAsync,
+        computedAsync;
 export 'package:mobx/src/api/context.dart';
 export 'package:mobx/src/api/extensions.dart';
 export 'package:mobx/src/api/observable_collections.dart'
@@ -57,6 +59,9 @@ export 'package:mobx/src/api/observable_collections.dart'
         ObservableMap,
         MapChange,
         MapChangeListener,
+        ObservableQueue,
+        QueueChange,
+        QueueChangeListener,
         ObservableSet,
         SetChange,
         SetChangeListener;

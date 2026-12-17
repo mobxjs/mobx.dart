@@ -26,7 +26,7 @@ enum DerivationState {
 abstract class Derivation {
   String get name;
   late List<Atom> _observables;
-  Set<Atom>? _newObservables;
+  List<Atom>? _newObservables;
   late int _trackingId;
   late int _trackingIndex;
 

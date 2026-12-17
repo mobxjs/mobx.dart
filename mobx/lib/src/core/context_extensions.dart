@@ -12,6 +12,23 @@ extension ConditionalAction on ReactiveContext {
     if (isWithinBatch) {
       enforceWritePolicy(atom);
       fn();
+    } else if (!isSpyEnabled &&
+        actionController == null &&
+        runtimeType == ReactiveContext) {
+      final prevDerivation = startUntracked();
+      startBatch();
+      final prevAllowStateChanges = startAllowStateChanges(allow: true);
+      try {
+        enforceWritePolicy(atom);
+        fn();
+      } finally {
+        endAllowStateChanges(allow: prevAllowStateChanges);
+        try {
+          endBatch();
+        } finally {
+          endUntracked(prevDerivation);
+        }
+      }
     } else {
       final controller =
           actionController ??

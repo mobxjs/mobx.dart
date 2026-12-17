@@ -33,19 +33,22 @@ class Observable<T> extends Atom
     equals: equals,
   );
 
-  Observable._(super.context, this._value, {String? name, this.equals})
-    : super._(name: name ?? context.nameFor('Observable')) {
+  Observable._(super.context, this._value, {super.name, this.equals})
+    : super._() {
     if (_context.isSpyEnabled) {
       _context.spyReport(
         ObservableValueSpyEvent(
           this,
           newValue: _value,
-          name: this.name,
+          name: name,
           isEnd: true,
         ),
       );
     }
   }
+
+  @override
+  String get _namePrefix => 'Observable';
 
   Interceptors<T>? _interceptorsField;
   Listeners<ChangeNotification<T>>? _listenersField;
@@ -72,13 +75,35 @@ class Observable<T> extends Atom
     _context.enforceWritePolicy(this);
 
     final oldValue = _value;
-    final newValueDynamic = _prepareNewValue(value);
+    var newValue = value;
 
-    if (newValueDynamic is WillChangeNotification &&
-        newValueDynamic == WillChangeNotification.unchanged) {
+    final interceptors = _interceptorsField;
+    if (interceptors != null && interceptors.hasHandlers) {
+      final change = interceptors.interceptChange(
+        WillChangeNotification(
+          newValue: newValue,
+          type: OperationType.update,
+          object: this,
+        ),
+      );
+
+      if (change == null) {
+        return;
+      }
+
+      newValue = change.newValue as T;
+    }
+
+    final customEquals = equals;
+    final areEqual =
+        customEquals == null
+            ? (identical(newValue, oldValue) ||
+                (newValue.runtimeType == oldValue.runtimeType &&
+                    newValue == oldValue))
+            : customEquals(newValue, oldValue);
+    if (areEqual) {
       return;
     }
-    final newValue = newValueDynamic as T;
 
     final notifySpy = _context.isSpyEnabled;
 
@@ -97,45 +122,20 @@ class Observable<T> extends Atom
 
     reportChanged();
 
-    if (_listenersField?.hasHandlers ?? false) {
+    final listeners = _listenersField;
+    if (listeners != null && listeners.hasHandlers) {
       final change = ChangeNotification<T>(
         newValue: newValue,
         oldValue: oldValue,
         type: OperationType.update,
         object: this,
       );
-      _listeners.notifyListeners(change);
+      listeners.notifyListeners(change);
     }
 
     if (notifySpy) {
       _context.spyReport(EndedSpyEvent(type: 'observable', name: name));
     }
-  }
-
-  dynamic _prepareNewValue(T newValue) {
-    T? prepared = newValue;
-    if (_interceptorsField?.hasHandlers ?? false) {
-      final change = _interceptors.interceptChange(
-        WillChangeNotification(
-          newValue: prepared,
-          type: OperationType.update,
-          object: this,
-        ),
-      );
-
-      if (change == null) {
-        return WillChangeNotification.unchanged;
-      }
-
-      prepared = change.newValue;
-    }
-
-    final areEqual =
-        equals == null
-            ? equatable(prepared, _value)
-            : equals!(prepared, _value);
-
-    return (!areEqual) ? prepared : WillChangeNotification.unchanged;
   }
 
   @override

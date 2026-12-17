@@ -26,7 +26,13 @@ class Atom with DebugCreationStack {
     String? name,
     Function()? onObserved,
     Function()? onUnobserved,
-  }) : name = name ?? _context.nameFor('Atom') {
+  }) : _name = name {
+    if (_name == null &&
+        !identical(_context, mainContext) &&
+        _context.runtimeType != ReactiveContext) {
+      _name = _context.nameFor(_namePrefix);
+    }
+
     if (onObserved != null) {
       onBecomeObserved(onObserved);
     }
@@ -39,7 +45,9 @@ class Atom with DebugCreationStack {
   final ReactiveContext _context;
   ReactiveContext get context => _context;
 
-  final String name;
+  String? _name;
+  String get _namePrefix => 'Atom';
+  String get name => _name ??= _context.nameFor(_namePrefix);
 
   // ignore: prefer_final_fields
   bool _isPendingUnobservation = false;
@@ -51,13 +59,19 @@ class Atom with DebugCreationStack {
   // ignore: prefer_final_fields
   bool _isBeingObserved = false;
 
-  Set<Derivation> _observers = const {};
+  // Monomorphic typed fields avoid polymorphic type checks on hot propagation
+  // paths: 1 observer uses `_singleObserver` with zero collection allocation;
+  // 2..16 observers use a flat FIFO list; >16 adds an identity index map for
+  // O(1) swap-remove while keeping zero-allocation indexed iteration.
+  Derivation? _singleObserver;
+  List<Derivation>? _observersList;
+  HashMap<Derivation, int>? _observerIndices;
 
   // Nested tracking may overwrite this hint; binding still deduplicates reads
   // when the stable dependency order diverges.
   int _lastAccessedBy = 0;
 
-  bool get hasObservers => _observers.isNotEmpty;
+  bool get hasObservers => _singleObserver != null || _observersList != null;
 
   Map<_ListenerKind, Set<void Function()>>? _observationListeners;
 
@@ -66,6 +80,13 @@ class Atom with DebugCreationStack {
   }
 
   void reportChanged() {
+    if (_singleObserver == null &&
+        _observersList == null &&
+        (identical(_context, mainContext) ||
+            _context.runtimeType == ReactiveContext) &&
+        !_context.isWithinBatch) {
+      return;
+    }
     _context
       ..startBatch()
       ..propagateChanged(this)
@@ -73,10 +94,40 @@ class Atom with DebugCreationStack {
   }
 
   void _addObserver(Derivation d) {
-    if (_observers.isEmpty) {
-      _observers = {d};
+    final list = _observersList;
+    if (list == null) {
+      final single = _singleObserver;
+      if (single == null) {
+        _singleObserver = d;
+      } else if (!identical(single, d)) {
+        _observersList = <Derivation>[single, d];
+        _singleObserver = null;
+      }
     } else {
-      _observers.add(d);
+      final indices = _observerIndices;
+      if (indices != null) {
+        if (!indices.containsKey(d)) {
+          indices[d] = list.length;
+          list.add(d);
+        }
+      } else {
+        for (var i = 0; i < list.length; i++) {
+          if (identical(list[i], d)) {
+            if (_lowestObserverState.index > d._dependenciesState.index) {
+              _lowestObserverState = d._dependenciesState;
+            }
+            return;
+          }
+        }
+        list.add(d);
+        if (list.length > 16) {
+          final map = HashMap<Derivation, int>.identity();
+          for (var i = 0; i < list.length; i++) {
+            map[list[i]] = i;
+          }
+          _observerIndices = map;
+        }
+      }
     }
 
     if (_lowestObserverState.index > d._dependenciesState.index) {
@@ -85,11 +136,49 @@ class Atom with DebugCreationStack {
   }
 
   void _removeObserver(Derivation d) {
-    if (_observers.isEmpty) return;
-    _observers.remove(d);
-    if (_observers.isEmpty) {
-      _observers = const {};
+    final single = _singleObserver;
+    if (single != null) {
+      if (identical(single, d)) {
+        _singleObserver = null;
+        _context._enqueueForUnobservation(this);
+      }
+      return;
+    }
+
+    final list = _observersList;
+    if (list == null) return;
+
+    final indices = _observerIndices;
+    if (indices != null) {
+      final idx = indices.remove(d);
+      if (idx == null) return;
+      final lastIdx = list.length - 1;
+      if (idx != lastIdx) {
+        final moved = list[lastIdx];
+        list[idx] = moved;
+        indices[moved] = idx;
+      }
+      list.removeLast();
+    } else {
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (identical(list[i], d)) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx < 0) return;
+      list.removeAt(idx);
+    }
+
+    if (list.isEmpty) {
+      _observersList = null;
+      _observerIndices = null;
       _context._enqueueForUnobservation(this);
+    } else if (list.length == 1) {
+      _singleObserver = list[0];
+      _observersList = null;
+      _observerIndices = null;
     }
   }
 

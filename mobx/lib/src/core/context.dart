@@ -15,6 +15,9 @@ class _ReactiveState {
   /// The reactions that must be triggered at the end of a `transaction` or an `action`
   List<Reaction> pendingReactions = [];
 
+  /// Reusable swap buffer for draining [pendingReactions] without per-drain allocations.
+  List<Reaction> spareReactions = [];
+
   /// Are we in middle of executing the [pendingReactions].
   bool isRunningReactions = false;
 
@@ -62,6 +65,7 @@ class ReactiveConfig {
     this.readPolicy = ReactiveReadPolicy.never,
     this.maxIterations = 100,
     this.isSpyEnabled = false,
+    this.requiresReaction = false,
   });
 
   /// The main or default configuration used by [ReactiveContext]
@@ -86,12 +90,18 @@ class ReactiveConfig {
 
   final bool isSpyEnabled;
 
+  /// When true, reading a [Computed] outside a reactive context (when it is
+  /// neither observed nor `keepAlive`) throws a [MobXException] instead of
+  /// performing an uncached recomputation.
+  final bool requiresReaction;
+
   ReactiveConfig clone({
     bool? disableErrorBoundaries,
     ReactiveWritePolicy? writePolicy,
     ReactiveReadPolicy? readPolicy,
     int? maxIterations,
     bool? isSpyEnabled,
+    bool? requiresReaction,
   }) => ReactiveConfig(
     disableErrorBoundaries:
         disableErrorBoundaries ?? this.disableErrorBoundaries,
@@ -99,6 +109,7 @@ class ReactiveConfig {
     readPolicy: readPolicy ?? this.readPolicy,
     maxIterations: maxIterations ?? this.maxIterations,
     isSpyEnabled: isSpyEnabled ?? this.isSpyEnabled,
+    requiresReaction: requiresReaction ?? this.requiresReaction,
   );
 }
 
@@ -169,14 +180,14 @@ class ReactiveContext {
     try {
       while (processed < pending.length) {
         final ob = pending[processed++].._isPendingUnobservation = false;
-        if (ob._observers.isNotEmpty) continue;
+        if (ob.hasObservers) continue;
         if (ob._isBeingObserved) {
           ob
             .._isBeingObserved = false
             .._notifyOnBecomeUnobserved();
         }
         // A lifecycle callback may have created a replacement subscriber.
-        if (ob._observers.isEmpty && ob is Computed) ob._suspend();
+        if (!ob.hasObservers && ob is Computed) ob._suspend();
       }
     } finally {
       pending.removeRange(0, processed);
@@ -301,9 +312,17 @@ class ReactiveContext {
             derivation._trackingIndex = index + 1;
           } else {
             // Stable graphs reuse their dependency array. Only changed order
-            // or membership needs a Set and dependency reconciliation.
-            derivation._newObservables =
-                previous.take(index).toSet()..add(atom);
+            // or membership allocates a new dependency list.
+            if (index == 0) {
+              derivation._newObservables = <Atom>[atom];
+            } else {
+              final list = <Atom>[];
+              for (var i = 0; i < index; i++) {
+                list.add(previous[i]);
+              }
+              list.add(atom);
+              derivation._newObservables = list;
+            }
           }
         }
       }
@@ -317,17 +336,53 @@ class ReactiveContext {
 
   void _bindDependencies(Derivation derivation) {
     final previous = derivation._observables;
-    var next = derivation._newObservables;
+    final next = derivation._newObservables;
     if (next == null) {
-      if (derivation._trackingIndex == previous.length) return;
-      next = previous.take(derivation._trackingIndex).toSet();
+      final count = derivation._trackingIndex;
+      if (count == previous.length) return;
+      for (var i = count; i < previous.length; i++) {
+        previous[i]._removeObserver(derivation);
+      }
+      derivation._observables =
+          count == 0 ? const [] : previous.sublist(0, count);
+      return;
     }
-    final previousSet = previous.isEmpty ? const <Atom>{} : previous.toSet();
-    var lowestNewDerivationState = DerivationState.upToDate;
 
-    // Add newly found observables
-    for (final observable in next) {
-      if (previousSet.contains(observable)) continue;
+    // Reconcile `previous` and `next` in O(|previous| + |next|) without Set
+    // allocations by stamping Atom._lastAccessedBy with two fresh IDs.
+    final nextStamp = ++_nextTrackingId;
+    final keptStamp = ++_nextTrackingId;
+
+    // Pass 1: deduplicate `next` in-place (handles nested tracking overwriting
+    // _lastAccessedBy) and stamp all retained/new dependencies with nextStamp.
+    var writeIdx = 0;
+    for (var i = 0; i < next.length; i++) {
+      final ob = next[i];
+      if (ob._lastAccessedBy != nextStamp) {
+        ob._lastAccessedBy = nextStamp;
+        if (writeIdx != i) next[writeIdx] = ob;
+        writeIdx++;
+      }
+    }
+    if (writeIdx != next.length) {
+      next.length = writeIdx;
+    }
+
+    // Pass 2: remove dropped dependencies and mark kept dependencies.
+    for (var i = 0; i < previous.length; i++) {
+      final ob = previous[i];
+      if (ob._lastAccessedBy == nextStamp) {
+        ob._lastAccessedBy = keptStamp;
+      } else {
+        ob._removeObserver(derivation);
+      }
+    }
+
+    // Pass 3: add newly discovered dependencies.
+    var lowestNewDerivationState = DerivationState.upToDate;
+    for (var i = 0; i < next.length; i++) {
+      final observable = next[i];
+      if (observable._lastAccessedBy == keptStamp) continue;
       observable._addObserver(derivation);
 
       // Computed = Observable + Derivation
@@ -339,11 +394,6 @@ class ReactiveContext {
       }
     }
 
-    // Remove previous observables
-    for (final ob in previous) {
-      if (!next.contains(ob)) ob._removeObserver(derivation);
-    }
-
     if (lowestNewDerivationState != DerivationState.upToDate) {
       derivation
         .._dependenciesState = lowestNewDerivationState
@@ -351,7 +401,7 @@ class ReactiveContext {
     }
 
     derivation
-      .._observables = next.toList(growable: false)
+      .._observables = next
       .._newObservables = null;
   }
 
@@ -370,7 +420,7 @@ class ReactiveContext {
   void _runReactionsInternal() {
     _state.isRunningReactions = true;
     var iterations = 0;
-    var current = <Reaction>[];
+    var current = _state.spareReactions;
     var index = 0;
     try {
       while (_state.pendingReactions.isNotEmpty) {
@@ -395,15 +445,18 @@ class ReactiveContext {
     } catch (_) {
       // Queue membership and scheduling flags must be recovered together.
       // Keep the context, spy listeners, IDs, and independent graph intact.
-      for (final reaction in current.skip(index)) {
-        _resetQueuedReaction(reaction);
+      for (var i = index; i < current.length; i++) {
+        _resetQueuedReaction(current[i]);
       }
-      for (final reaction in _state.pendingReactions) {
-        _resetQueuedReaction(reaction);
+      current.clear();
+      final pending = _state.pendingReactions;
+      for (var i = 0; i < pending.length; i++) {
+        _resetQueuedReaction(pending[i]);
       }
-      _state.pendingReactions.clear();
+      pending.clear();
       rethrow;
     } finally {
+      _state.spareReactions = current;
       _state.isRunningReactions = false;
     }
   }
@@ -420,7 +473,20 @@ class ReactiveContext {
 
     atom._lowestObserverState = DerivationState.stale;
 
-    for (final observer in atom._observers) {
+    final single = atom._singleObserver;
+    if (single != null) {
+      if (single._dependenciesState == DerivationState.upToDate) {
+        single._onBecomeStale();
+      }
+      single._dependenciesState = DerivationState.stale;
+      return;
+    }
+
+    final observers = atom._observersList;
+    if (observers == null) return;
+
+    for (var i = 0; i < observers.length; i++) {
+      final observer = observers[i];
       if (observer._dependenciesState == DerivationState.upToDate) {
         observer._onBecomeStale();
       }
@@ -435,7 +501,21 @@ class ReactiveContext {
 
     atom._lowestObserverState = DerivationState.possiblyStale;
 
-    for (final observer in atom._observers) {
+    final single = atom._singleObserver;
+    if (single != null) {
+      if (single._dependenciesState == DerivationState.upToDate) {
+        single
+          .._dependenciesState = DerivationState.possiblyStale
+          .._onBecomeStale();
+      }
+      return;
+    }
+
+    final observers = atom._observersList;
+    if (observers == null) return;
+
+    for (var i = 0; i < observers.length; i++) {
+      final observer = observers[i];
       if (observer._dependenciesState == DerivationState.upToDate) {
         observer
           .._dependenciesState = DerivationState.possiblyStale
@@ -451,7 +531,21 @@ class ReactiveContext {
 
     atom._lowestObserverState = DerivationState.stale;
 
-    for (final observer in atom._observers) {
+    final single = atom._singleObserver;
+    if (single != null) {
+      if (single._dependenciesState == DerivationState.possiblyStale) {
+        single._dependenciesState = DerivationState.stale;
+      } else if (single._dependenciesState == DerivationState.upToDate) {
+        atom._lowestObserverState = DerivationState.upToDate;
+      }
+      return;
+    }
+
+    final observers = atom._observersList;
+    if (observers == null) return;
+
+    for (var i = 0; i < observers.length; i++) {
+      final observer = observers[i];
       if (observer._dependenciesState == DerivationState.possiblyStale) {
         observer._dependenciesState = DerivationState.stale;
       } else if (observer._dependenciesState == DerivationState.upToDate) {
@@ -465,8 +559,8 @@ class ReactiveContext {
     final observables = derivation._observables;
     derivation._observables = const [];
 
-    for (final x in observables) {
-      x._removeObserver(derivation);
+    for (var i = 0; i < observables.length; i++) {
+      observables[i]._removeObserver(derivation);
     }
 
     derivation._dependenciesState = DerivationState.notTracking;
@@ -487,8 +581,9 @@ class ReactiveContext {
     }
 
     d._dependenciesState = DerivationState.upToDate;
-    for (final obs in d._observables) {
-      obs._lowestObserverState = DerivationState.upToDate;
+    final observables = d._observables;
+    for (var i = 0; i < observables.length; i++) {
+      observables[i]._lowestObserverState = DerivationState.upToDate;
     }
   }
 
@@ -502,11 +597,15 @@ class ReactiveContext {
         return true;
 
       case DerivationState.possiblyStale:
-        return untracked(() {
-          for (final obs in derivation._observables) {
+        final prevDerivation = startUntracked();
+        try {
+          final observables = derivation._observables;
+          final disableErrorBoundaries = config.disableErrorBoundaries == true;
+          for (var i = 0; i < observables.length; i++) {
+            final obs = observables[i];
             if (obs is Computed) {
               // Force a computation
-              if (config.disableErrorBoundaries == true) {
+              if (disableErrorBoundaries) {
                 obs.value;
               } else {
                 try {
@@ -524,7 +623,9 @@ class ReactiveContext {
 
           _resetDerivationState(derivation);
           return false;
-        });
+        } finally {
+          endUntracked(prevDerivation);
+        }
     }
   }
 

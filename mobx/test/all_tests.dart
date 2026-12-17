@@ -15,8 +15,12 @@ import 'atom_extensions_test.dart' as atom_extensions_test;
 import 'atom_test.dart' as atom_test;
 import 'autorun_test.dart' as autorun_test;
 import 'bug_related_test.dart' as bug_related_test;
+import 'collection_enhancements_test.dart' as collection_enhancements_test;
+import 'computed_async_test.dart' as computed_async_test;
+import 'computed_enhancements_test.dart' as computed_enhancements_test;
 import 'computed_test.dart' as computed_test;
 import 'context_test.dart' as context_test;
+import 'debounce_reaction_test.dart' as debounce_reaction_test;
 import 'exceptions_test.dart' as exceptions_test;
 import 'extensions/observable_future_extension_test.dart'
     as extensions_observable_future_extension_test;
@@ -35,6 +39,7 @@ import 'listenable_test.dart' as listenable_test;
 import 'observable_future_test.dart' as observable_future_test;
 import 'observable_list_test.dart' as observable_list_test;
 import 'observable_map_test.dart' as observable_map_test;
+import 'observable_queue_test.dart' as observable_queue_test;
 import 'observable_set_test.dart' as observable_set_test;
 import 'observable_stream_test.dart' as observable_stream_test;
 import 'observable_test.dart' as observable_test;
@@ -57,14 +62,19 @@ void main() {
   group("observable_test", observable_test.main);
   group("observable_value_test", observable_value_test.main);
   group("computed_test", computed_test.main);
+  group("computed_enhancements_test", computed_enhancements_test.main);
+  group("computed_async_test", computed_async_test.main);
 
   group("observable_list_test", observable_list_test.main);
   group("observable_map_test", observable_map_test.main);
+  group("observable_queue_test", observable_queue_test.main);
   group("observable_set_test", observable_set_test.main);
+  group("collection_enhancements_test", collection_enhancements_test.main);
   group("observable_future_test", observable_future_test.main);
   group("observable_stream_test", observable_stream_test.main);
 
   group("reaction_test", reaction_test.main);
+  group("debounce_reaction_test", debounce_reaction_test.main);
   group("autorun_test", autorun_test.main);
   group("when_test", when_test.main);
 

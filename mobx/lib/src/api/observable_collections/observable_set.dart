@@ -20,11 +20,23 @@ class ObservableSet<T>
         // ignore:prefer_mixin
         SetMixin<T>
     implements Listenable<SetChange<T>> {
-  ObservableSet({ReactiveContext? context, String? name})
-    : this._(context ?? mainContext, <T>{}, name);
+  ObservableSet({
+    ReactiveContext? context,
+    String? name,
+    EqualityComparer<T>? equals,
+  }) : this._(context ?? mainContext, <T>{}, name, equals);
 
-  ObservableSet.of(Iterable<T> other, {ReactiveContext? context, String? name})
-    : this._(context ?? mainContext, Set<T>.of(other), name);
+  ObservableSet.of(
+    Iterable<T> other, {
+    ReactiveContext? context,
+    String? name,
+    EqualityComparer<T>? equals,
+  }) : this._(
+         context ?? mainContext,
+         equals == null ? Set<T>.of(other) : _dedupSet(other, equals),
+         name,
+         equals,
+       );
 
   ObservableSet.splayTreeSetFrom(
     Iterable<T> other, {
@@ -33,21 +45,105 @@ class ObservableSet<T>
     bool Function(dynamic)? isValidKey,
     ReactiveContext? context,
     String? name,
+    EqualityComparer<T>? equals,
   }) : this._(
          context ?? mainContext,
-         SplayTreeSet.of(other, compare, isValidKey),
+         SplayTreeSet.of(
+           equals == null ? other : _dedupSet(other, equals),
+           compare,
+           isValidKey,
+         ),
          name,
+         equals,
        );
 
-  ObservableSet._wrap(this._context, this._atom, this._set);
+  ObservableSet._wrap(
+    this._context,
+    this._atom,
+    this._set, {
+    EqualityComparer<T>? equals,
+    bool enableFineGrainedTracking = false,
+    ObservableSet<dynamic>? elementAtomOwner,
+  }) : _equals = equals,
+       _enableFineGrainedTracking = enableFineGrainedTracking,
+       _elementAtomOwner = elementAtomOwner;
 
-  ObservableSet._(this._context, Set<T> wrapped, String? name)
-    : _atom = _observableSetAtom(_context, name),
-      _set = wrapped;
+  ObservableSet._(
+    this._context,
+    Set<T> wrapped,
+    String? name,
+    EqualityComparer<T>? equals,
+  ) : _atom = _observableSetAtom(_context, name),
+      _set = wrapped,
+      _equals = equals,
+      _enableFineGrainedTracking = equals == null,
+      _elementAtomOwner = null;
+
+  static Set<T> _dedupSet<T>(Iterable<T> other, EqualityComparer<T> equals) {
+    final result = <T>{};
+    for (final item in other) {
+      if (!result.any((existing) => equals(existing, item))) {
+        result.add(item);
+      }
+    }
+    return result;
+  }
 
   final ReactiveContext _context;
   final Atom _atom;
   final Set<T> _set;
+  final EqualityComparer<T>? _equals;
+  final bool _enableFineGrainedTracking;
+  final ObservableSet<dynamic>? _elementAtomOwner;
+  Map<Object?, Atom>? _elementAtomsField;
+
+  Map<Object?, Atom>? get _activeElementAtoms =>
+      _elementAtomOwner != null
+          ? _elementAtomOwner._elementAtomsField
+          : _elementAtomsField;
+
+  void _observeElement(Object? element) {
+    if (!_enableFineGrainedTracking) {
+      _atom.reportObserved();
+      return;
+    }
+    if (!_context.isComputingDerivation()) return;
+    final owner = _elementAtomOwner ?? this;
+    final atoms = owner._elementAtomsField ??= <Object?, Atom>{};
+    var elemAtom = atoms[element];
+    if (elemAtom == null) {
+      late final Atom created;
+      created = Atom(
+        context: _context,
+        name: '$name[$element]',
+        onUnobserved: () {
+          final current = owner._elementAtomsField;
+          if (current != null && identical(current[element], created)) {
+            current.remove(element);
+            if (current.isEmpty) owner._elementAtomsField = null;
+          }
+        },
+      );
+      atoms[element] = created;
+      elemAtom = created;
+    }
+    elemAtom.reportObserved();
+  }
+
+  void _notifyElementChanged(Object? element) {
+    if (!_enableFineGrainedTracking) return;
+    _activeElementAtoms?[element]?.reportChanged();
+  }
+
+  void _notifyAllElementsChanged() {
+    if (!_enableFineGrainedTracking) return;
+    final atoms = _activeElementAtoms;
+    if (atoms == null || atoms.isEmpty) return;
+    final snapshot = atoms.values.toList(growable: false);
+    for (var i = 0; i < snapshot.length; i++) {
+      snapshot[i].reportChanged();
+    }
+  }
 
   Set<T> get nonObservableInner => _set;
 
@@ -66,10 +162,29 @@ class ObservableSet<T>
     var result = false;
 
     _context.conditionallyRunInAction(() {
+      if (_equals != null) {
+        for (final existing in _set) {
+          if (_equals(existing, value)) {
+            result = false;
+            return;
+          }
+        }
+      }
       result = _set.add(value);
 
       if (result) {
+        if (_context.isSpyEnabled) {
+          _context.spyReport(
+            ObservableSetSpyEvent(
+              this,
+              name: name,
+              operation: OperationType.add,
+              value: value,
+            ),
+          );
+        }
         _atom.reportChanged();
+        _notifyElementChanged(value);
         if (_hasListeners) _reportAdd(value);
       }
     }, _atom);
@@ -101,7 +216,14 @@ class ObservableSet<T>
   bool contains(Object? element) {
     _context.enforceReadPolicy(_atom);
 
-    _atom.reportObserved();
+    _observeElement(element);
+    if (_equals != null) {
+      if (element is! T) return false;
+      for (final existing in _set) {
+        if (_equals(existing, element)) return true;
+      }
+      return false;
+    }
     return _set.contains(element);
   }
 
@@ -120,7 +242,14 @@ class ObservableSet<T>
   T? lookup(Object? element) {
     _context.enforceReadPolicy(_atom);
 
-    _atom.reportObserved();
+    _observeElement(element);
+    if (_equals != null) {
+      if (element is! T) return null;
+      for (final existing in _set) {
+        if (_equals(existing, element)) return existing;
+      }
+      return null;
+    }
     return _set.lookup(element);
   }
 
@@ -129,14 +258,47 @@ class ObservableSet<T>
     var removed = false;
 
     _context.conditionallyRunInAction(() {
-      removed = _set.remove(value);
-
-      if (removed && _hasListeners) {
-        _reportRemove(value as T?);
+      Object? actualValue = value;
+      if (_equals != null) {
+        if (value is! T) {
+          removed = false;
+          return;
+        }
+        T? matched;
+        var found = false;
+        for (final existing in _set) {
+          if (_equals(existing, value)) {
+            matched = existing;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          removed = false;
+          return;
+        }
+        actualValue = matched;
+        removed = _set.remove(matched);
+      } else {
+        removed = _set.remove(value);
       }
 
       if (removed) {
+        if (_context.isSpyEnabled) {
+          _context.spyReport(
+            ObservableSetSpyEvent(
+              this,
+              name: name,
+              operation: OperationType.remove,
+              value: actualValue,
+            ),
+          );
+        }
+        if (_hasListeners) {
+          _reportRemove(actualValue as T?);
+        }
         _atom.reportChanged();
+        _notifyElementChanged(actualValue);
       }
     }, _atom);
 
@@ -146,19 +308,45 @@ class ObservableSet<T>
   @override
   void clear() {
     _context.conditionallyRunInAction(() {
-      if (_hasListeners) {
+      if (_set.isEmpty) {
+        return;
+      }
+      if (_hasListeners || _context.isSpyEnabled) {
         final items = _set.toList(growable: false);
         _set.clear();
-        items.forEach(_reportRemove);
+        if (_context.isSpyEnabled) {
+          for (final item in items) {
+            _context.spyReport(
+              ObservableSetSpyEvent(
+                this,
+                name: name,
+                operation: OperationType.remove,
+                value: item,
+              ),
+            );
+          }
+        }
+        if (_hasListeners) {
+          items.forEach(_reportRemove);
+        }
       } else {
         _set.clear();
       }
       _atom.reportChanged();
+      _notifyAllElementsChanged();
     }, _atom);
   }
 
   @override
-  Set<R> cast<R>() => ObservableSet<R>._wrap(_context, _atom, _set.cast<R>());
+  Set<R> cast<R>() => ObservableSet<R>._wrap(
+    _context,
+    _atom,
+    _set.cast<R>(),
+    equals:
+        _equals == null ? null : (R? a, R? b) => _equals(a as T?, b as T?),
+    enableFineGrainedTracking: _enableFineGrainedTracking,
+    elementAtomOwner: _elementAtomOwner ?? this,
+  );
 
   @override
   Set<T> toSet() {

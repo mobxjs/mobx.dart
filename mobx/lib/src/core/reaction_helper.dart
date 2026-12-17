@@ -12,9 +12,18 @@ part of '../core.dart';
 ///
 /// In the above code, `dispose` is of type `ReactionDisposer`.
 class ReactionDisposer {
-  ReactionDisposer(this.reaction);
+  ReactionDisposer(this.reaction, {void Function()? onCancelPending})
+    : _onCancelPending = onCancelPending;
 
   final Reaction reaction;
+  final void Function()? _onCancelPending;
+
+  /// Cancels any pending delayed, debounced, or scheduled execution without
+  /// disposing the underlying [reaction]. Future observable changes will
+  /// continue to trigger this reaction normally.
+  void cancelPending() {
+    _onCancelPending?.call();
+  }
 
   /// Invoking it will dispose the underlying [reaction]
   void call() => reaction.dispose();
@@ -26,13 +35,20 @@ ReactionDisposer createAutorun(
   Function(Reaction) trackingFn, {
   String? name,
   int? delay,
+  int? debounce,
   Timer Function(void Function())? scheduler,
   void Function(Object, Reaction)? onError,
 }) {
+  assert(
+    debounce == null || (delay == null && scheduler == null),
+    'Cannot specify debounce together with delay or scheduler.',
+  );
+
   late ReactionImpl rxn;
 
   final rxnName = name ?? context.nameFor('Autorun');
-  final runSync = scheduler == null && delay == null;
+  final runSync = scheduler == null && delay == null && debounce == null;
+  var isScheduled = false;
 
   if (runSync) {
     // Use a sync-scheduler.
@@ -44,11 +60,39 @@ ReactionDisposer createAutorun(
       name: rxnName,
       onError: onError,
     );
+  } else if (debounce != null) {
+    var firstTime = true;
+    rxn = ReactionImpl(
+      context,
+      () {
+        if (firstTime) {
+          firstTime = false;
+          rxn.track(() => trackingFn(rxn));
+          return;
+        }
+        rxn._timer?.cancel();
+        rxn._timer = null;
+        isScheduled = true;
+        // Reset derivation state so subsequent invalidations within the
+        // debounce window propagate and reset the timer.
+        context._resetDerivationState(rxn);
+        rxn._setTimer(
+          Timer(ms * debounce, () {
+            isScheduled = false;
+            rxn._timer = null;
+            if (!rxn.isDisposed) {
+              rxn.track(() => trackingFn(rxn));
+            }
+          }),
+        );
+      },
+      name: rxnName,
+      onError: onError,
+    );
   } else {
     // Use a scheduler or delayed scheduler.
     final schedulerFromOptions =
         scheduler ?? (delay != null ? createDelayedScheduler(delay) : null);
-    var isScheduled = false;
 
     rxn = ReactionImpl(
       context,
@@ -77,7 +121,19 @@ ReactionDisposer createAutorun(
   }
 
   rxn.schedule();
-  return ReactionDisposer(rxn);
+  return ReactionDisposer(
+    rxn,
+    onCancelPending: () {
+      rxn._timer?.cancel();
+      rxn._timer = null;
+      if (isScheduled) {
+        isScheduled = false;
+        if (!rxn.isDisposed) {
+          context._resetDerivationState(rxn);
+        }
+      }
+    },
+  );
 }
 
 /// An internal helper function to create a [reaction]
@@ -87,22 +143,65 @@ ReactionDisposer createReaction<T>(
   void Function(T) effect, {
   String? name,
   int? delay,
+  int? debounce,
   bool? fireImmediately,
   EqualityComparer<T>? equals,
   Timer Function(void Function())? scheduler,
   void Function(Object, Reaction)? onError,
 }) {
+  assert(
+    debounce == null || (delay == null && scheduler == null),
+    'Cannot specify debounce together with delay or scheduler.',
+  );
+
   late ReactionImpl rxn;
 
   final rxnName = name ?? context.nameFor('Reaction');
 
-  final effectAction = Action(
-    (T? value) => effect(value as T),
-    name: '$rxnName-effect',
-    context: context,
-  );
+  void runEffect(T val) {
+    if (context.isSpyEnabled) {
+      final effectName = '$rxnName-effect';
+      context.spyReport(ActionSpyEvent(name: effectName));
+      final startTime = DateTime.now();
+      final prevDerivation = context.startUntracked();
+      context.startBatch();
+      final prevAllowStateChanges = context.startAllowStateChanges(allow: true);
+      try {
+        effect(val);
+      } finally {
+        context.spyReport(
+          EndedSpyEvent(
+            type: 'action',
+            name: effectName,
+            duration: DateTime.now().difference(startTime),
+          ),
+        );
+        context.endAllowStateChanges(allow: prevAllowStateChanges);
+        try {
+          context.endBatch();
+        } finally {
+          context.endUntracked(prevDerivation);
+        }
+      }
+      return;
+    }
 
-  final runSync = scheduler == null && delay == null;
+    final prevDerivation = context.startUntracked();
+    context.startBatch();
+    final prevAllowStateChanges = context.startAllowStateChanges(allow: true);
+    try {
+      effect(val);
+    } finally {
+      context.endAllowStateChanges(allow: prevAllowStateChanges);
+      try {
+        context.endBatch();
+      } finally {
+        context.endUntracked(prevDerivation);
+      }
+    }
+  }
+
+  final runSync = scheduler == null && delay == null && debounce == null;
   final schedulerFromOptions =
       scheduler ?? (delay != null ? createDelayedScheduler(delay) : null);
 
@@ -131,7 +230,7 @@ ReactionDisposer createReaction<T>(
         (firstTime && fireImmediately == true) || (!firstTime && changed);
 
     if (canInvokeEffect) {
-      effectAction([value]);
+      runEffect(value as T);
     }
     if (firstTime) {
       firstTime = false;
@@ -145,6 +244,22 @@ ReactionDisposer createReaction<T>(
     () {
       if (firstTime || runSync) {
         reactionRunner();
+      } else if (debounce != null) {
+        rxn._timer?.cancel();
+        rxn._timer = null;
+        isScheduled = true;
+        // Reset derivation state so subsequent invalidations within the
+        // debounce window propagate and reset the timer.
+        context._resetDerivationState(rxn);
+        rxn._setTimer(
+          Timer(ms * debounce, () {
+            isScheduled = false;
+            rxn._timer = null;
+            if (!rxn.isDisposed) {
+              reactionRunner();
+            }
+          }),
+        );
       } else if (!isScheduled) {
         isScheduled = true;
 
@@ -170,7 +285,19 @@ ReactionDisposer createReaction<T>(
   // ignore: cascade_invocations
   rxn.schedule();
 
-  return ReactionDisposer(rxn);
+  return ReactionDisposer(
+    rxn,
+    onCancelPending: () {
+      rxn._timer?.cancel();
+      rxn._timer = null;
+      if (isScheduled) {
+        isScheduled = false;
+        if (!rxn.isDisposed) {
+          context._resetDerivationState(rxn);
+        }
+      }
+    },
+  );
 }
 
 /// An internal helper function to create a [when]

@@ -13,14 +13,16 @@ mixin DebugCreationStack {
   static var enable = false;
 
   /// The stack trace when the object is created
-  final StackTrace? debugCreationStack = () {
+  final StackTrace? debugCreationStack = _captureCreationStack();
+
+  static StackTrace? _captureCreationStack() {
     StackTrace? result;
     assert(() {
       if (enable) result = StackTrace.current;
       return true;
     }());
     return result;
-  }();
+  }
 }
 
 /// Determines whether [a] and [b] are equal.
