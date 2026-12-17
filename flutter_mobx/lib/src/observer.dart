@@ -1,6 +1,4 @@
 // ignore_for_file:implementation_imports
-import 'dart:convert';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_mobx/src/stateless_observer_widget.dart';
 
@@ -23,7 +21,7 @@ class Observer extends StatelessObserverWidget {
     required this.builder,
     super.name,
     super.warnWhenNoObservables,
-  }) : debugConstructingStackFrame = debugFindConstructingStackFrame();
+  }) : _debugConstructingStackTrace = _captureDebugStackTrace();
 
   /// Observer which excludes the child branch from being rebuilt
   ///
@@ -37,20 +35,38 @@ class Observer extends StatelessObserverWidget {
     required Widget child,
     super.name,
     super.warnWhenNoObservables,
-  })  : debugConstructingStackFrame = debugFindConstructingStackFrame(),
+  })  : _debugConstructingStackTrace = _captureDebugStackTrace(),
         builder = ((context) => builder(context, child));
 
   final WidgetBuilder builder;
 
+  final StackTrace? _debugConstructingStackTrace;
+
   /// The stack frame pointing to the source that constructed this instance.
-  final String? debugConstructingStackFrame;
+  ///
+  /// Parsed lazily on first access so widget rebuilds do not pay the cost of
+  /// stringifying and scanning full stack traces when [getName] is not called.
+  late final String? debugConstructingStackFrame =
+      _debugConstructingStackTrace == null
+          ? null
+          : debugFindConstructingStackFrame(_debugConstructingStackTrace);
+
+  static StackTrace? _captureDebugStackTrace() {
+    StackTrace? trace;
+    assert(() {
+      if (debugAddStackTraceInObserverName) {
+        trace = StackTrace.current;
+      }
+      return true;
+    }());
+    return trace;
+  }
 
   @override
-  String getName() =>
-      super.getName() +
-      (debugConstructingStackFrame != null
-          ? '\n$debugConstructingStackFrame'
-          : '');
+  String getName() {
+    final frame = debugConstructingStackFrame;
+    return frame != null ? '${super.getName()}\n$frame' : super.getName();
+  }
 
   @override
   Widget build(BuildContext context) => builder.call(context);
@@ -71,39 +87,49 @@ class Observer extends StatelessObserverWidget {
     assert(() {
       if (debugAddStackTraceInObserverName) {
         final stackTraceString = (stackTrace ?? StackTrace.current).toString();
-        final frames = LineSplitter.split(stackTraceString).toList();
-        final rawStackFrame = frames
-            .asMap()
-            .entries
-            // We are skipping frames representing:
-            // 1. The anonymous function in the assert
-            // 2. The debugFindConstructingStackFrame method
-            // 3. The constructor invoking debugFindConstructingStackFrame
-            //
-            // The 4th frame is either user source (which is what we want), or
-            // an Observer subclass' constructor (which we skip past with the
-            // regex)
-            .skip(3)
-            // Search for the first non-constructor frame
-            .where((entry) {
-              if (_constructorStackFramePattern.hasMatch(entry.value)) {
-                return false;
-              }
-              // Wasm emits a constructor entry immediately after its
-              // initializer frame. Both belong to construction, not the caller.
-              return !(entry.value.contains(':wasm-function[') &&
-                  frames[entry.key - 1].contains('(initializer)'));
-            })
-            .map((entry) => entry.value)
-            .firstWhere((_) => true, orElse: () => '');
+        final length = stackTraceString.length;
+        var lineStart = 0;
+        var lineIndex = 0;
+        String? prevLine;
+        var rawStackFrame = '';
+
+        // Scan line-by-line and stop immediately at the first caller frame
+        // instead of splitting the entire stack trace into a List.
+        while (lineStart < length) {
+          var lineEnd = stackTraceString.indexOf('\n', lineStart);
+          if (lineEnd == -1) lineEnd = length;
+          final trimmedEnd =
+              lineEnd > lineStart && stackTraceString.codeUnitAt(lineEnd - 1) == 13
+                  ? lineEnd - 1
+                  : lineEnd;
+          final line = stackTraceString.substring(lineStart, trimmedEnd);
+
+          // Skip frames representing:
+          // 0. The anonymous function in the assert
+          // 1. The _captureDebugStackTrace / debugFindConstructingStackFrame method
+          // 2. The constructor invoking it
+          if (lineIndex >= 3) {
+            final isConstructor = _constructorStackFramePattern.hasMatch(line);
+            final isWasmConstructorAfterInitializer = !isConstructor &&
+                prevLine != null &&
+                line.contains(':wasm-function[') &&
+                prevLine.contains('(initializer)');
+            if (!isConstructor && !isWasmConstructorAfterInitializer) {
+              rawStackFrame = line;
+              break;
+            }
+          }
+
+          prevLine = line;
+          lineIndex++;
+          lineStart = lineEnd + 1;
+        }
 
         final stackFrameCore =
             _stackFrameCleanUpPattern.firstMatch(rawStackFrame)?.group(1);
-        final cleanedStackFrame = stackFrameCore == null
+        stackFrame = stackFrameCore == null
             ? null
             : 'Observer constructed from: $stackFrameCore';
-
-        stackFrame = cleanedStackFrame;
       }
 
       return true;
