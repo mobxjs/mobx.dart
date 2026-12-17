@@ -3,22 +3,21 @@ Language: [English](README.md) | [Português](translation/pt-BR/README.md) | [Ch
 # mobx.dart
 
 <a href="https://flutter.dev/docs/development/packages-and-plugins/favorites">
-<img height="128" src="https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/flutter-favorite.png">
+<img height="128" src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/flutter-favorite.png">
 </a>
 <br><br>
-  
 
-[![pub package](https://img.shields.io/pub/v/mobx.svg?label=mobx&color=blue)](https://pub.dartlang.org/packages/mobx)
-[![pub package](https://img.shields.io/pub/v/flutter_mobx.svg?label=flutter_mobx&color=blue)](https://pub.dartlang.org/packages/flutter_mobx)
-[![pub package](https://img.shields.io/pub/v/mobx_codegen.svg?label=mobx_codegen&color=blue)](https://pub.dartlang.org/packages/mobx_codegen)
+[![pub package](https://img.shields.io/pub/v/mobx.svg?label=mobx&color=1974c7&style=for-the-badge)](https://pub.dev/packages/mobx)
+[![pub package](https://img.shields.io/pub/v/flutter_mobx.svg?label=flutter_mobx&color=1974c7&style=for-the-badge)](https://pub.dev/packages/flutter_mobx)
+[![pub package](https://img.shields.io/pub/v/mobx_codegen.svg?label=mobx_codegen&color=1974c7&style=for-the-badge)](https://pub.dev/packages/mobx_codegen)
+[![Docs](https://img.shields.io/badge/docs-mobx.vyuh.tech-1974c7?style=for-the-badge)](https://mobx.vyuh.tech)
 
-[![Build Status](https://github.com/mobxjs/mobx.dart/workflows/Build/badge.svg)](https://github.com/mobxjs/mobx.dart/actions)
-[![Publish](https://github.com/mobxjs/mobx.dart/workflows/Publish/badge.svg)](https://github.com/mobxjs/mobx.dart/actions)
-[![Coverage Status](https://img.shields.io/codecov/c/github/mobxjs/mobx.dart/master.svg)](https://codecov.io/gh/mobxjs/mobx.dart)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/mobxjs/mobx.dart/build.yml?branch=main&label=build&style=for-the-badge&logo=github)](https://github.com/mobxjs/mobx.dart/actions/workflows/build.yml)
+[![Publish](https://img.shields.io/github/actions/workflow/status/mobxjs/mobx.dart/publish.yml?branch=main&label=publish&style=for-the-badge&logo=github)](https://github.com/mobxjs/mobx.dart/actions/workflows/publish.yml)
+[![Coverage Status](https://img.shields.io/codecov/c/github/mobxjs/mobx.dart/main.svg?style=for-the-badge&logo=codecov)](https://codecov.io/gh/mobxjs/mobx.dart)
+[![Join the chat at https://discord.gg/dNHY52k](https://img.shields.io/badge/chat-discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/dNHY52k)
 
-[![Join the chat at https://discord.gg/dNHY52k](https://img.shields.io/badge/Chat-on%20Discord-lightgrey?style=flat&logo=discord)](https://discord.gg/dNHY52k)
-
-![](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/mobx.png)
+![](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx.png)
 
 [MobX](https://github.com/mobxjs/mobx) for the Dart language.
 
@@ -27,6 +26,8 @@ Language: [English](README.md) | [Português](translation/pt-BR/README.md) | [Ch
 > ## We are looking for maintainers. Reach out on Discord or GitHub Issues!
 
 - **[Introduction](#introduction)**
+- **[Packages](#packages)**
+- **[What's New in MobX 2.8 & Flutter MobX 2.5](#whats-new-in-mobx-28--flutter-mobx-25)**
 - **[Core Concepts](#core-concepts)**
   - [Observables](#observables)
     - [@observable](#observables)
@@ -56,28 +57,51 @@ console log, a network call to re-rendering the UI.
 
 We are very thankful to our sponsors to make us part of their _Open Source Software (OSS)_ program. [[Become a sponsor](https://opencollective.com/mobx#sponsor)]
 
-- [<img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/src/images/vyuh-sponsor.png" height="64">](https://vyuh.tech)
-- [<img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/src/images/algolia-sponsor.png" height="64">](https://algolia.com)
-- [<img src="https://www.netlify.com/img/global/badges/netlify-color-bg.svg" height="64">](https://www.netlify.com)
+<p>
+  <a href="https://vyuh.tech"><img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/companies/vyuh.svg" alt="Vyuh" height="56" width="56"></a>
+</p>
 
 ### Past Sponsors
 
-- [<img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/src/images/publicis-sapient-sponsor.png" height="64">](https://publicis.sapient.com)
-- [<img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/src/images/wunderdog-sponsor.png" height="64">](https://wunderdog.fi)
+<p>
+  <a href="https://algolia.com"><img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/algolia-sponsor.png" alt="Algolia" height="40"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://publicis.sapient.com"><img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/publicis-sapient-sponsor.png" alt="Publicis Sapient" height="40"></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://wunderdog.fi"><img src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/wunderdog-sponsor.png" alt="Wunderdog" height="40"></a>
+</p>
+
+### Packages
+
+| Package | Description | Docs & Pub |
+| --- | --- | --- |
+| [`mobx`](mobx/README.md) | Core reactive engine: observables, fine-grained collections, `Computed`, `ComputedAsync`, actions, reactions, and spy | [pub.dev](https://pub.dev/packages/mobx) |
+| [`flutter_mobx`](flutter_mobx/README.md) | Flutter integration: `Observer`, `ObserverCustomPainter`, `ReactionBuilder`, `MultiReactionBuilder`, and observer widget base classes | [pub.dev](https://pub.dev/packages/flutter_mobx) |
+| [`mobx_codegen`](mobx_codegen/README.md) | Code generator for `@observable`, `@readonly`, `@computed`, `@action`, and `@alwaysNotify` annotations | [pub.dev](https://pub.dev/packages/mobx_codegen) |
+| [`mobx_lint`](mobx_lint/README.md) | Custom lint rules for MobX stores and Flutter `Observer` usage | [pub.dev](https://pub.dev/packages/mobx_lint) |
+
+### What's New in MobX 2.8 & Flutter MobX 2.5
+
+- **Fine-grained reactive collections**: `ObservableMap` tracks per-key atoms and `ObservableSet` tracks per-element atoms, so updating one key/element only invalidates observers reading that specific key/element. Also includes `ObservableQueue` (`ListQueue`-backed) and custom `equals` comparators.
+- **Reactive async derived values**: `ComputedAsync<T>` / `computedAsync` re-evaluates automatically when tracked observables change, cancels stale in-flight futures, supports built-in `debounce` and `keepPreviousValue`, and exposes `value`, `status`, `isPending`, `isFulfilled`, `isRejected`, `error`, and `refresh()`.
+- **Smarter `Computed` lifecycle & strict mode**: `Computed(fn, requiresReaction: true, onDispose: ...)` and `computed.dispose()` plus `ReactiveConfig.requiresReaction` to catch untracked reads and clean up resources cleanly.
+- **Debounced reactions & cancellation**: `debounce` on `autorun`, `reaction`, `when`, and `ReactionDisposer.cancelPending()` to drop queued delayed/debounced runs without tearing down the reaction.
+- **Reactive Flutter canvas painting**: `ObserverCustomPainter` in `flutter_mobx` repaints a `CustomPaint` layer directly on observable changes without rebuilding the widget subtree.
+- **Major core engine speedups**: Indexed O(1) dependency-graph bookkeeping, zero-allocation fast paths in `ActionController` / `Observable` / `Computed` / `ReactionImpl`, immediate Flutter rebuilds during `transientCallbacks` and `midFrameMicrotasks`, and lazy debug stack-frame parsing.
 
 ### Get Started
 
-Follow along with the [Getting Started guide on the MobX.dart Website](https://mobx.netlify.app/getting-started).
+Follow along with the [Getting Started guide on mobx.vyuh.tech](https://mobx.vyuh.tech/getting-started).
 
 ### Go deep
 
 For a deeper coverage of MobX, do check out [MobX Quick Start Guide](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837). Although the book uses the JavaScript version of MobX, the concepts are **100% applicable** to Dart and Flutter.
 
-[![MobX Quick Start Guide book cover](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/book.png)](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837)
+[![MobX Quick Start Guide book cover](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/book.png)](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837)
 
 ## Core Concepts
 
-![MobX Triad](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/mobx-triad.png)
+![MobX Reactive Flow](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx-reactive-flow.svg)
 
 At the heart of MobX are three important concepts: **Observables**, **Actions** and **Reactions**.
 
@@ -107,7 +131,7 @@ class Counter {
   int get value => _value.value;
 
   set value(int newValue) => _value.value = newValue;
-  Action increment;
+  late final Action increment;
 
   void _increment() {
     _value.value++;
@@ -146,7 +170,7 @@ will fade away and you will mostly focus on the code within the braces.
 
 If you want to reduce your code you may want to swap `@observable` for `@readonly`.
 For every private variable it generates a public getter such that the client of your store
-can't change its value. Read more about it [here](https://mobx.netlify.app/api/observable#readonly)
+can't change its value. Read more about it [here](https://mobx.vyuh.tech/api/observable#readonly).
 
 ### Computed Observables
 
@@ -167,14 +191,13 @@ class Contact = ContactBase with _$Contact;
 
 abstract class ContactBase with Store {
   @observable
-  String firstName;
+  String firstName = '';
 
   @observable
-  String lastName;
+  String lastName = '';
 
   @computed
   String get fullName => '$firstName, $lastName';
-
 }
 ```
 
@@ -221,7 +244,7 @@ abstract class CounterBase with Store {
 
 #### Asynchronous Actions
 
-MobX.dart handles asynchronous actions automatically and does not require wrapping the code with [`runInAction`](https://mobx.netlify.com/api/action#runinaction).
+MobX.dart handles asynchronous actions automatically and does not require wrapping the code with [`runInAction`](https://mobx.vyuh.tech/api/action#runinaction).
 
 ```dart
 @observable
@@ -245,7 +268,7 @@ the observers of the reactive-system and get notified whenever an observable the
 track is changed. Reactions come in few flavors as listed below. All of them
 return a `ReactionDisposer`, a function that can be called to dispose the reaction.
 
-The signatures below show only the required parameters. See the [Reactions API](https://mobx.netlify.app/api/reaction) for all options, such as `name`, `delay`, `timeout` and `onError`.
+The signatures below show only the required parameters. See the [Reactions API](https://mobx.vyuh.tech/api/reaction) for all options, such as `name`, `delay`, `debounce`, `timeout`, and `onError`.
 
 One _striking feature_ of reactions is that they _automatically track_ all the observables without any explicit wiring. The act of _reading an observable_ within a reaction is enough to track it!
 
@@ -356,10 +379,10 @@ abstract class CounterBase with Store {
 }
 
 class CounterExample extends StatefulWidget {
-  const CounterExample({Key key}) : super(key: key);
+  const CounterExample({super.key});
 
   @override
-  _CounterExampleState createState() => _CounterExampleState();
+  State<CounterExample> createState() => _CounterExampleState();
 }
 
 class _CounterExampleState extends State<CounterExample> {
@@ -407,7 +430,7 @@ the growing community of `MobX.dart`.
 - Write and improve some **documentation**. Documentation is super critical and its importance
   cannot be overstated!
 - Send in a Pull Request :-)
-- Chime in and [![Join the chat at https://discord.gg/dNHY52k](https://img.shields.io/badge/Chat-on%20Discord-lightgrey?style=flat&logo=discord)](https://discord.gg/dNHY52k)
+- Chime in and [![Join the chat at https://discord.gg/dNHY52k](https://img.shields.io/badge/chat-discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/dNHY52k)
 
 ## Contributors ✨
 

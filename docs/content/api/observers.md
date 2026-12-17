@@ -4,6 +4,10 @@ title: Observers
 
 # Observers
 
+<img
+  src="/images/flutter-mobx-widgets.svg"
+  alt="Flutter MobX reactive primitives: Observer, Observer.withBuiltChild, ObserverCustomPainter, and ReactionBuilder"
+/>
 
 ## Observer Widget
 
@@ -53,10 +57,10 @@ abstract class CounterBase with Store {
 }
 
 class CounterExample extends StatefulWidget {
-  const CounterExample({Key key}) : super(key: key);
+  const CounterExample({super.key});
 
   @override
-  _CounterExampleState createState() => _CounterExampleState();
+  State<CounterExample> createState() => _CounterExampleState();
 }
 
 class _CounterExampleState extends State<CounterExample> {
@@ -120,6 +124,31 @@ Observer.withBuiltChild(
   ),
 )
 ```
+
+## ObserverCustomPainter
+
+When driving animations, charts, or custom canvas scenes from MobX observables,
+`ObserverCustomPainter` repaints the `CustomPaint` layer directly without
+rebuilding the widget subtree:
+
+```dart
+CustomPaint(
+  painter: ObserverCustomPainter.builder((canvas, size) {
+    final paint = Paint()..color = store.color.value;
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      store.radius.value,
+      paint,
+    );
+  }),
+  size: const Size(200, 200),
+)
+```
+
+You can also subclass `ObserverCustomPainter` and override
+`paintObserved(Canvas canvas, Size size)` when you need custom hit-testing or
+helper methods. Its internal MobX reaction automatically disposes when
+`CustomPaint` detaches or replaces the painter.
 
 ## ReactionBuilder widget
 

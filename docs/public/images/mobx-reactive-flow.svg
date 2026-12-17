@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 372" width="1040" height="372" role="img" aria-label="MobX.dart Reactive Dataflow and 2-Phase Propagation">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1974c7"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#536e8b"/>
+    </marker>
+  </defs>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #e0e5e9; stroke-width: 1.5; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 17px; font-weight: 700; fill: #173b63; }
+    .subtitle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; fill: #536e8b; }
+    .box-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14.5px; font-weight: 700; }
+    .box-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; fill: #354c66; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+    .pill-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.3px; }
+    .arrow-label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 600; fill: #536e8b; }
+  </style>
+
+  <!-- Card background -->
+  <rect x="2" y="2" width="1036" height="368" rx="14" class="bg"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="title">MobX.dart Reactive Engine — Unidirectional Dataflow</text>
+  <text x="32" y="59" class="subtitle">Batched mutations · 2-phase dirty / possiblyStale propagation · Indexed O(1) dependency tracking</text>
+
+  <!-- 1. Action Box (Peach) -->
+  <rect x="32" y="88" width="204" height="170" rx="12" fill="#fff0e5" stroke="#edc5ab" stroke-width="1.5"/>
+  <rect x="48" y="104" width="84" height="22" rx="11" fill="#9c482a"/>
+  <text x="90" y="119" text-anchor="middle" fill="#ffffff" class="pill-text">1. MUTATE</text>
+  <text x="48" y="148" class="box-title" fill="#9c482a">Actions</text>
+  <text x="48" y="172" class="code" fill="#7a371f">@action / runInAction</text>
+  <text x="48" y="191" class="code" fill="#7a371f">AsyncAction</text>
+  <text x="48" y="210" class="code" fill="#7a371f">transaction()</text>
+  <text x="48" y="240" class="box-body">Batches writes atomically</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="236" y1="173" x2="282" y2="173" stroke="#1974c7" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="259" y="161" text-anchor="middle" class="arrow-label">writes</text>
+
+  <!-- 2. Observables Box (Blue) -->
+  <rect x="288" y="88" width="222" height="170" rx="12" fill="#eaf2ff" stroke="#bad0ed" stroke-width="1.5"/>
+  <rect x="304" y="104" width="82" height="22" rx="11" fill="#1974c7"/>
+  <text x="345" y="119" text-anchor="middle" fill="#ffffff" class="pill-text">2. STATE</text>
+  <text x="304" y="148" class="box-title" fill="#173b63">Observables</text>
+  <text x="304" y="172" class="code" fill="#1d4f8a">Observable&lt;T&gt; · Atom</text>
+  <text x="304" y="191" class="code" fill="#1d4f8a">ObservableList / Queue</text>
+  <text x="304" y="210" class="code" fill="#1d4f8a">ObservableMap (per-key)</text>
+  <text x="304" y="229" class="code" fill="#1d4f8a">ObservableSet (per-item)</text>
+  <text x="304" y="248" class="box-body">Custom equals &amp; Spy events</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="510" y1="173" x2="556" y2="173" stroke="#1974c7" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="533" y="161" text-anchor="middle" class="arrow-label">tracks</text>
+
+  <!-- 3. Derivations Box (Mint) -->
+  <rect x="562" y="88" width="204" height="170" rx="12" fill="#e8f5ee" stroke="#b8d9c7" stroke-width="1.5"/>
+  <rect x="578" y="104" width="84" height="22" rx="11" fill="#367560"/>
+  <text x="620" y="119" text-anchor="middle" fill="#ffffff" class="pill-text">3. DERIVE</text>
+  <text x="578" y="148" class="box-title" fill="#285948">Computed</text>
+  <text x="578" y="172" class="code" fill="#2c6350">Computed&lt;T&gt; (lazy)</text>
+  <text x="578" y="191" class="code" fill="#2c6350">ComputedAsync&lt;T&gt;</text>
+  <text x="578" y="210" class="code" fill="#2c6350">requiresReaction</text>
+  <text x="578" y="229" class="code" fill="#2c6350">onDispose / keepAlive</text>
+  <text x="578" y="248" class="box-body">Cached &amp; glitch-free</text>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="766" y1="173" x2="812" y2="173" stroke="#1974c7" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="789" y="161" text-anchor="middle" class="arrow-label">notifies</text>
+
+  <!-- 4. Reactions Box (Violet) -->
+  <rect x="818" y="88" width="190" height="170" rx="12" fill="#efebfa" stroke="#cfc6ea" stroke-width="1.5"/>
+  <rect x="834" y="104" width="82" height="22" rx="11" fill="#72629b"/>
+  <text x="875" y="119" text-anchor="middle" fill="#ffffff" class="pill-text">4. REACT</text>
+  <text x="834" y="148" class="box-title" fill="#54457a">Reactions</text>
+  <text x="834" y="172" class="code" fill="#54457a">autorun / when</text>
+  <text x="834" y="191" class="code" fill="#54457a">reaction(debounce)</text>
+  <text x="834" y="210" class="code" fill="#54457a">Observer widget</text>
+  <text x="834" y="229" class="code" fill="#54457a">ObserverCustomPainter</text>
+  <text x="834" y="248" class="box-body">UI &amp; side effects</text>
+
+  <!-- Feedback Loop Arrow: Reactions -> Actions (User events / Effects) -->
+  <path d="M 913 258 L 913 306 Q 913 318 901 318 L 146 318 Q 134 318 134 306 L 134 265" fill="none" stroke="#536e8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-muted)"/>
+  <rect x="330" y="302" width="380" height="32" rx="16" fill="#f7faff" stroke="#bfccd8" stroke-width="1.2"/>
+  <text x="520" y="322" text-anchor="middle" class="arrow-label">User interactions &amp; async callbacks trigger actions</text>
+</svg>

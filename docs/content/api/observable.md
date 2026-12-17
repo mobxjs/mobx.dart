@@ -242,21 +242,27 @@ abstract class _Todos with Store {
 
 ## Computed
 
-#### `Computed(T Function() fn, {String name, ReactiveContext context, EqualityComparer<T>? equals, bool? keepAlive})`
+#### `Computed(T Function() fn, {String? name, ReactiveContext? context, EqualityComparer<T>? equals, bool? keepAlive, bool? requiresReaction, void Function()? onDispose})`
 
 - **`T Function() fn`**: the function which relies on observables to compute its
   value.
-- **`String name`**: a name to identify during debugging
-- **`ReactiveContext context`**: the context to which this computed is bound. By
+- **`String? name`**: a name to identify during debugging.
+- **`ReactiveContext? context`**: the context to which this computed is bound. By
   default, all computeds are bound to the singleton `mainContext` of the
   application.
 - **`EqualityComparer<T>? equals`**: It acts as a comparison function for
   comparing the previous value with the next value. If this function considers
   the values to be equal, then the observers will not be re-evaluated. This is
   useful when working with structural data and types from other libraries.
-- **`bool? keepAlive`**: This avoids suspending computed values when they are
-  not being observed by anything (see the above explanation). Can potentially
-  create memory leaks.
+- **`bool? keepAlive`**: Keeps the computed cached even when no reaction is
+  actively observing it. Call `computed.dispose()` when finished to release
+  subscriptions and prevent leaks.
+- **`bool? requiresReaction`**: When `true` (or when enabled globally via
+  `ReactiveConfig.requiresReaction`), reading `.value` outside an active
+  reaction throws a `MobXException` instead of silently recomputing uncached.
+- **`void Function()? onDispose`**: Lifecycle callback invoked when the computed
+  suspends (loses its last observer) or is explicitly disposed via
+  `computed.dispose()`.
 
 **Computed-s** form the derived state of your application. They depend on other
 observables or `computed` for their value. Any time the depending-observables
@@ -399,31 +405,39 @@ class ChildWidget extends StatelessWidget {
 
 ## ObservableMap
 
-#### `ObservableMap({ReactiveContext context})`
+#### `ObservableMap({ReactiveContext? context, String? name, EqualityComparer<V>? equals})`
 
-- **`ReactiveContext context`**: the context to which this map is bound. By
+- **`ReactiveContext? context`**: the context to which this map is bound. By
   default, all `ObservableMap`s are bound to the singleton `mainContext` of the
   application.
+- **`EqualityComparer<V>? equals`**: optional value equality comparator to avoid
+  notifying observers when a replacement value compares equal.
 
-An `ObservableMap` gives you a deeper level of observability on a map of values.
-It tracks when keys are added, removed or modified and notifies the observers.
-Use an `ObservableMap` when a change in the map matters. You can couple this
-with the `@observable` annotation to also track when the map reference changes,
-eg: going from `null` to a map with values.
+An `ObservableMap` tracks per-key atoms for point reads (`map[key]`,
+`containsKey(key)`) and structural changes for iteration and `length`, so
+updating one key does not invalidate observers reading a different key. See the
+[Collections guide](/api/collections) for details.
 
 ## ObservableSet
 
-#### `ObservableSet({ReactiveContext context})`
+#### `ObservableSet({ReactiveContext? context, String? name})`
 
-- **`ReactiveContext context`**: the context to which this set is bound. By
+- **`ReactiveContext? context`**: the context to which this set is bound. By
   default, all `ObservableSet`s are bound to the singleton `mainContext` of the
   application.
 
-An `ObservableSet` gives you a deeper level of observability on a set of values.
-It tracks when values are added, removed or modified and notifies the observers.
-Use an `ObservableSet` when a change in the set matters. You can couple this
-with the `@observable` annotation to also track when the set reference changes,
-eg: going from `null` to a set with values.
+An `ObservableSet` tracks per-element atoms for `contains(element)` lookups as
+well as structural changes for iteration and `length`, so toggling one element
+only invalidates observers watching that element or structural reads.
+
+## ObservableQueue
+
+#### `ObservableQueue({ReactiveContext? context, String? name})`
+
+An `ObservableQueue<T>` wraps a `ListQueue<T>` with reactive tracking for
+FIFO/LIFO queue operations (`addFirst`, `addLast`, `removeFirst`, `removeLast`,
+`clear`) plus `observe()` change listeners and spy events. See the
+[Collections guide](/api/collections) for examples.
 
 ## ObservableFuture
 

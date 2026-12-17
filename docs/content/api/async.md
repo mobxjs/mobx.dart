@@ -1,6 +1,49 @@
-# Futures and streams have observable state
+# Futures, streams, and async derivations
 
-Use async wrappers to expose an operation's progress. Keep ownership and cancellation explicit: wrapping an operation does not transfer ownership of its network request, timer, or subscription.
+Use `ComputedAsync` when an async result should stay automatically synchronized with reactive inputs, and use `ObservableFuture` / `ObservableStream` when you manage an individual operation's lifecycle directly.
+
+## Derive reactive async values with `ComputedAsync`
+
+<img
+  src="/images/mobx-computed-async.svg"
+  alt="ComputedAsync lifecycle showing automatic re-evaluation, stale request cancellation, and reactive status getters"
+/>
+
+`ComputedAsync<T>` (or the `computedAsync<T>` helper) combines `Computed` dependency tracking with `ObservableFuture` status reporting. Whenever any observable read inside the async computation changes, it starts a new evaluation and automatically ignores stale completions from superseded in-flight futures.
+
+```dart
+final query = Observable('mobx');
+
+final results = computedAsync<List<String>>(
+  () {
+    final q = query.value;
+    return api.search(q);
+  },
+  initialValue: const [],
+  keepPreviousValue: true,
+  debounce: 300,
+);
+
+final stop = autorun((_) {
+  if (results.isPending) {
+    print('Searching... (showing ${results.value?.length ?? 0} previous items)');
+  } else if (results.isRejected) {
+    print('Failed: ${results.error}');
+  } else {
+    print('Found: ${results.value}');
+  }
+});
+
+runInAction(() => query.value = 'flutter');
+// Earlier in-flight future is superseded and ignored when it settles.
+
+stop();
+results.dispose();
+```
+
+- **`value`**: Reads the latest fulfilled value (or `initialValue` before the first completion; retains the previous fulfilled value while pending when `keepPreviousValue: true`).
+- **`status` / `isPending` / `isFulfilled` / `isRejected` / `error` / `stackTrace` / `future`**: Reactive getters reflecting the active future's state.
+- **`debounce` / `keepAlive` / `refresh()` / `dispose()`**: Debounce rapid input changes, keep evaluating while unobserved, force a fresh evaluation, or permanently dispose.
 
 ## Observe a future
 

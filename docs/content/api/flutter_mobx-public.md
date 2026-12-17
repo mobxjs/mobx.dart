@@ -119,6 +119,9 @@ String? debugConstructingStackFrame
 
 The stack frame pointing to the source that constructed this instance.
 
+Parsed lazily on first access so widget rebuilds do not pay the cost of
+stringifying and scanning full stack traces when [getName] is not called.
+
 ### builder
 
 ```dart
@@ -160,6 +163,116 @@ String? debugFindConstructingStackFrame([StackTrace? stackTrace])
 Finds the first non-constructor frame in the stack trace.
 
 [stackTrace] defaults to [StackTrace.current].
+
+## ObserverCustomPainter
+
+Import: `package:flutter_mobx/flutter_mobx.dart`
+
+```dart
+abstract class ObserverCustomPainter extends CustomPainter
+```
+
+A reactive [CustomPainter] that automatically tracks MobX observables read
+inside [paintObserved] and repaints the canvas whenever they change—without
+rebuilding the surrounding widget tree.
+
+Use directly with Flutter's standard [CustomPaint] widget:
+
+```dart
+class ProgressPainter extends ObserverCustomPainter {
+  ProgressPainter(this.progress);
+  final Observable<double> progress;
+
+  @override
+  void paintObserved(Canvas canvas, Size size) {
+    // Reading `progress.value` subscribes this painter to updates.
+    final width = size.width * progress.value;
+    canvas.drawRect(Rect.fromLTWH(0, 0, width, size.height), Paint());
+  }
+}
+```
+
+Or create an inline painter without subclassing via
+[ObserverCustomPainter.builder]:
+
+```dart
+CustomPaint(
+  painter: ObserverCustomPainter.builder((canvas, size) {
+    // Paint using observables directly
+  }),
+)
+```
+
+The internal MobX reaction is automatically disposed when [CustomPaint]
+detaches or replaces this painter.
+
+### ObserverCustomPainter
+
+```dart
+ObserverCustomPainter({String? name, ReactiveContext? context, bool? warnWhenNoObservables, Listenable? repaint})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### ObserverCustomPainter.builder
+
+```dart
+ObserverCustomPainter.builder(void Function(Canvas, Size) onPaint, {String? name, ReactiveContext? context, bool? warnWhenNoObservables, Listenable? repaint, bool Function(ObserverCustomPainter)? shouldRepaint})
+```
+
+Creates an [ObserverCustomPainter] backed by a callback [onPaint].
+
+### getName
+
+```dart
+String getName()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### log
+
+```dart
+void log(String msg)
+```
+
+Convenience method to output debug logs.
+
+### paintObserved
+
+```dart
+void paintObserved(Canvas canvas, Size size)
+```
+
+Override to paint using MobX observables. Any observables read during this
+method are automatically tracked and will schedule a repaint on change.
+
+### paint
+
+```dart
+void paint(Canvas canvas, Size size)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### shouldRepaint
+
+```dart
+bool shouldRepaint(ObserverCustomPainter oldDelegate)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### dispose
+
+```dart
+void dispose()
+```
+
+Manually disposes the internal MobX reaction and notifier.
+
+Normally called automatically when detached from [CustomPaint], but can be
+called explicitly when painting outside a [CustomPaint] render object.
 
 ## ObserverElementMixin
 

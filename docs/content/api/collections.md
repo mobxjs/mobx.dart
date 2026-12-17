@@ -17,9 +17,38 @@ stop();
 
 ## Pick the structure that represents your facts
 
-`ObservableList` preserves order and duplicates. `ObservableMap` represents keyed values. `ObservableSet` represents unique membership. Their constructors and usual Dart collection operations appear in the [complete reference](/api/mobx-public). Reads and writes use the collection's reactive context.
+`ObservableList` preserves order and duplicates. `ObservableMap` represents keyed values. `ObservableSet` represents unique membership. `ObservableQueue` wraps a `ListQueue` for reactive FIFO/LIFO queues (`addFirst`, `addLast`, `removeFirst`, `removeLast`). Their constructors and usual Dart collection operations appear in the [complete reference](/api/mobx-public). Reads and writes use the collection's reactive context.
 
-These collections track at the collection level. Do not assume per-index or per-key subscriptions. An item can contain its own observable fields when fine-grained item updates matter. Collection wrappers do not recursively convert nested values into observables.
+## Fine-grained tracking in `ObservableMap` and `ObservableSet`
+
+<img
+  src="/images/mobx-fine-grained-collections.svg"
+  alt="Fine-grained per-key ObservableMap and per-element ObservableSet tracking"
+/>
+
+`ObservableMap` maintains per-key atoms and `ObservableSet` maintains per-element atoms:
+
+- **Point reads (`map[key]`, `map.containsKey(key)`, `set.contains(element)`)** subscribe only to that key or element. Mutating a different key or element does **not** invalidate unrelated observers.
+- **Structural reads (`length`, `keys`, `values`, `entries`, iteration)** subscribe to structural changes (additions, removals, `clear()`), not in-place value updates on existing keys.
+- **Custom equality (`equals`)**: Pass `equals:` to `ObservableMap` or `ObservableList` to suppress redundant notifications when a replacement value compares equal to the existing entry.
+- Collection wrappers do not recursively convert nested objects into observables; put observable fields on nested item models when item-level fields also change.
+
+```dart
+final prices = ObservableMap<String, double>.of({'AAPL': 190.0, 'GOOG': 175.0});
+final queue = ObservableQueue<String>.of(['job-1', 'job-2']);
+
+// Only reacts when 'AAPL' changes — updating 'GOOG' does not re-run this reaction.
+final stopPrice = autorun((_) => print('AAPL: ${prices['AAPL']}'));
+
+runInAction(() {
+  prices['GOOG'] = 178.0; // does NOT trigger stopPrice
+  prices['AAPL'] = 192.5; // triggers stopPrice
+  queue.addLast('job-3');
+  queue.removeFirst();    // removes 'job-1'
+});
+
+stopPrice();
+```
 
 ## Derive filtered views
 
@@ -32,9 +61,9 @@ final remaining = Computed(() =>
 
 Return a derived snapshot when consumers need a stable result. Do not mutate a collection during its own iteration. Keep predicates in `removeWhere` and `retainWhere` pure; their invocation order is not a synchronization mechanism.
 
-## Change listeners are a lower-level tool
+## Change listeners and spy events
 
-`observe` returns a disposer and reports `ListChange`, `MapChange`, or `SetChange`. Their listener typedefs describe the callback shape. These records are useful for bridges and audit adapters. Prefer computeds and reactions for application relationships: low-level listeners describe mutations, whereas reactions consume the resulting state.
+`observe` returns a disposer and reports `ListChange`, `MapChange`, `SetChange`, or `QueueChange`. Their listener typedefs describe the callback shape. When `isSpyEnabled` is enabled on the `ReactiveContext`, collection mutations also emit typed `ObservableListSpyEvent`, `ObservableMapSpyEvent`, `ObservableSetSpyEvent`, and `ObservableQueueSpyEvent` records. These records are useful for bridges, DevTools, and audit adapters. Prefer computeds and reactions for application relationships: low-level listeners describe mutations, whereas reactions consume the resulting state.
 
 ```dart
 final items = ObservableList<int>();

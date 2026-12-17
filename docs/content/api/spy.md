@@ -63,6 +63,10 @@ observable or reaction. The details are present in `SpyEvent`, which are more
 specifically captured in its sub-classes:
 
 - `ObservableValueSpyEvent`
+- `ObservableListSpyEvent`
+- `ObservableMapSpyEvent`
+- `ObservableSetSpyEvent`
+- `ObservableQueueSpyEvent`
 - `ComputedValueSpyEvent`
 - `ReactionSpyEvent`
 - `ReactionErrorSpyEvent`

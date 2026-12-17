@@ -5,7 +5,10 @@ title: Reactions
 # Reactions
 
 
-<img src="/images/mobx-triad.png" />
+<img
+  src="/images/mobx-reactive-flow.svg"
+  alt="MobX Reactive Flow: Actions mutate Observables, which update Computed and ComputedAsync derivations and trigger Reactions"
+/>
 
 The **MobX triad** is completed when we add **Reactions** into the mix. Having
 reactions is what triggers the reactivity in the system. A reaction implicitly
@@ -31,14 +34,15 @@ that can be invoked to pre-maturely dispose a reaction.
 
 ## autorun
 
-#### `ReactionDisposer autorun(Function(Reaction) fn, {String? name, int? delay, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})`
+#### `ReactionDisposer autorun(Function(Reaction) fn, {String? name, int? delay, int? debounce, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})`
 
 Runs the reaction immediately and also on any change in the observables used
 inside `fn`.
 
 **Optional parameters:**
 - **`name`**: Debug name for this reaction
-- **`delay`**: Number of milliseconds to throttle the effect function. If zero (default), no throttling happens.
+- **`delay`**: Number of milliseconds to throttle the effect function (fixed window). Cannot be combined with `debounce` or `scheduler`.
+- **`debounce`**: Number of milliseconds to debounce re-runs (trailing edge: resets on every change and runs only after mutations settle). Cannot be combined with `delay` or `scheduler`.
 - **`context`**: The `ReactiveContext` to use. By default the `mainContext` is used.
 - **`scheduler`**: Set a custom scheduler to determine how re-running the autorun function should be scheduled. It takes a function that should be invoked at some point in the future.
 - **`onError`**: Handles exceptions thrown inside the reaction. Without it, exceptions are not rethrown: they are reported to the spy and to handlers registered with `ReactiveContext.onReactionError()`. Set `disableErrorBoundaries` in `ReactiveConfig` to rethrow them instead.
@@ -65,7 +69,7 @@ dispose();
 
 ## reaction
 
-#### `ReactionDisposer reaction<T>(T Function(Reaction) fn, void Function(T) effect, {String? name, int? delay, bool? fireImmediately, EqualityComparer<T>? equals, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})`
+#### `ReactionDisposer reaction<T>(T Function(Reaction) fn, void Function(T) effect, {String? name, int? delay, int? debounce, bool? fireImmediately, EqualityComparer<T>? equals, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})`
 
 Monitors the observables used inside the `fn()` tracking function and runs the
 `effect()` when the tracking function returns a different value. Only the
@@ -73,7 +77,8 @@ observables inside `fn()` are tracked.
 
 **Optional parameters:**
 - **`name`**: Debug name for this reaction
-- **`delay`**: Number of milliseconds to throttle the effect function. If zero (default), no throttling happens.
+- **`delay`**: Number of milliseconds to throttle the effect function (fixed window). Cannot be combined with `debounce` or `scheduler`.
+- **`debounce`**: Number of milliseconds to debounce the effect (trailing edge: resets on every change and runs after mutations settle). Cannot be combined with `delay` or `scheduler`.
 - **`fireImmediately`**: If true, invokes the effect immediately without waiting for the `fn` to change its value.
 - **`equals`**: Custom equality function to override the default comparison for the value returned by `fn`.
 - **`context`**: The `ReactiveContext` to use. By default the `mainContext` is used.
@@ -99,7 +104,7 @@ dispose();
 
 ## when
 
-#### `ReactionDisposer when(bool Function(Reaction) predicate, void Function() effect, {String? name, ReactiveContext? context, int? timeout, void Function(Object, Reaction)? onError})`
+#### `ReactionDisposer when(bool Function(Reaction) predicate, void Function() effect, {String? name, ReactiveContext? context, int? timeout, int? debounce, void Function(Object, Reaction)? onError})`
 
 Monitors the observables used inside `predicate()` and runs the `effect()`
 _when_ it returns `true`. After the `effect()` is run, `when` automatically
@@ -110,6 +115,7 @@ also dispose `when()` pre-maturely.
 - **`name`**: Debug name for this reaction
 - **`context`**: The `ReactiveContext` to use. By default the `mainContext` is used.
 - **`timeout`**: Number of milliseconds to wait for the predicate to become true. If the timeout elapses first, `when` disposes itself and raises a `MobXException`, which is passed to `onError` if set, or otherwise thrown asynchronously (not catchable around the `when(...)` call).
+- **`debounce`**: Number of milliseconds the predicate check is debounced before evaluating and firing `effect`.
 - **`onError`**: Handles exceptions thrown inside the reaction. Without it, exceptions are not rethrown: they are reported to the spy and to handlers registered with `ReactiveContext.onReactionError()`. Set `disableErrorBoundaries` in `ReactiveConfig` to rethrow them instead.
 
 ```dart
@@ -147,6 +153,28 @@ void waitForCompletion() async {
 
   print('Completed');
 }
+```
+
+## Debouncing and `cancelPending()`
+
+Use `debounce` when you want a reaction to wait until rapid edits settle (for example, search-as-you-type or auto-save). Call `disposer.cancelPending()` to drop a queued delayed or debounced timer without disposing the reaction itself:
+
+```dart
+final query = Observable('');
+
+final stop = reaction<String>(
+  (_) => query.value,
+  (q) => search(q),
+  debounce: 300,
+);
+
+runInAction(() => query.value = 'm');
+runInAction(() => query.value = 'mo');
+runInAction(() => query.value = 'mobx');
+// Fires once, 300ms after the last change, with 'mobx'.
+
+// Cancel any queued timer if the user clears the input, while keeping the reaction alive:
+stop.cancelPending();
 ```
 
 ## Custom Scheduler Example

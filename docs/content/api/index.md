@@ -4,13 +4,13 @@ Start with `Observable`, `Computed`, actions, and `Observer`. The larger public 
 
 | Family | Use it for | Explanation and examples |
 | --- | --- | --- |
-| `Observable`, `ObservableValue`, `Computed`, `EqualityComparer` | Facts and derived values | [Observables](/api/observable), [fundamentals](/learn/) |
+| `Observable`, `ObservableValue`, `Computed`, `EqualityComparer` | Facts and derived values (`requiresReaction`, `onDispose`, `dispose`) | [Observables](/api/observable), [fundamentals](/learn/) |
 | `Action`, `runInAction`, `transaction`, `untracked`, `AsyncAction` | Group writes or control tracking | [Actions](/api/action), [runtime boundaries](/api/advanced) |
-| `autorun`, `reaction`, `when`, `asyncWhen`, `Reaction`, `ReactionDisposer` | Effects and their lifetimes | [Reactions](/api/reaction), [live example](/gallery/reactions) |
-| `ObservableList`, `ObservableMap`, `ObservableSet` and change/listener types | Reactive collections and mutation records | [Collections](/api/collections) |
-| `ObservableFuture`, `FutureStatus`, `ObservableStream`, `StreamStatus` | Async state | [Async ownership](/api/async) |
+| `autorun`, `reaction`, `when`, `asyncWhen`, `Reaction`, `ReactionDisposer` | Effects, throttling (`delay`), debouncing (`debounce`), and `cancelPending()` | [Reactions](/api/reaction), [live example](/gallery/reactions) |
+| `ObservableList`, `ObservableMap`, `ObservableSet`, `ObservableQueue` and change/listener types | Fine-grained reactive collections and mutation records | [Collections](/api/collections) |
+| `ComputedAsync`, `computedAsync`, `ObservableFuture`, `FutureStatus`, `ObservableStream`, `StreamStatus` | Reactive async derivations and async state | [Async ownership](/api/async) |
 | `observable`, `computed`, `action`, `readonly`, `alwaysNotify`, `MakeObservable`, `ComputedMethod`, `StoreConfig`, `Store` | Generated store declarations | [Annotations and tooling](/api/tooling) |
-| `Observer`, `ReactionBuilder`, `MultiReactionBuilder` | Flutter rendering and effects | [Flutter integration](/api/flutter) |
+| `Observer`, `ObserverCustomPainter`, `ReactionBuilder`, `MultiReactionBuilder` | Flutter widgets, reactive canvas painting, and effects | [Flutter integration](/api/flutter) |
 | `StatelessObserverWidget`, `StatefulObserverWidget`, observer element and widget mixins | Custom Flutter reactive widgets | [Flutter integration](/api/flutter) |
 | `ReactiveContext`, `ReactiveConfig`, read/write policies, `createContext`, `mainContext` | Isolated runtimes and enforcement | [Context](/api/context), [advanced APIs](/api/advanced) |
 | `Atom`, `AtomSpyReporter`, `Derivation`, `ActionController`, `ActionRunInfo`, `ConditionalAction` | Adapters and generated-code machinery | [Advanced APIs](/api/advanced), [internals](/development/reactivity) |

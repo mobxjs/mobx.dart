@@ -1,96 +1,77 @@
-Language: [English](README.md) | [Português](https://github.com/mobxjs/mobx.dart/blob/master/translation/pt-BR/README.md)
+# mobx
 
-# mobx.dart en
-
-<a href="https://flutter.dev/docs/development/packages-and-plugins/favorites">
-<img height="128" src="https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/flutter-favorite.png">
+<a href="https://docs.flutter.dev/packages-and-plugins/favorites">
+<img height="128" src="https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/flutter-favorite.png" alt="Flutter Favorite">
 </a>
 <br><br>
 
-[![pub package](https://img.shields.io/pub/v/mobx.svg?label=mobx&color=blue)](https://pub.dartlang.org/packages/mobx)
-[![Build Status](https://github.com/mobxjs/mobx.dart/workflows/Build/badge.svg)](https://github.com/mobxjs/mobx.dart/actions)
-[![Coverage Status](https://img.shields.io/codecov/c/github/mobxjs/mobx.dart/master.svg)](https://codecov.io/gh/mobxjs/mobx.dart)
+[![pub package](https://img.shields.io/pub/v/mobx.svg?label=mobx&color=1974c7&style=for-the-badge)](https://pub.dev/packages/mobx)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/mobxjs/mobx.dart/build.yml?branch=main&label=build&style=for-the-badge&logo=github)](https://github.com/mobxjs/mobx.dart/actions/workflows/build.yml)
+[![Coverage Status](https://img.shields.io/codecov/c/github/mobxjs/mobx.dart/main.svg?style=for-the-badge&logo=codecov)](https://codecov.io/gh/mobxjs/mobx.dart)
+[![Docs](https://img.shields.io/badge/docs-mobx.vyuh.tech-1974c7?style=for-the-badge)](https://mobx.vyuh.tech)
+[![Join the chat on Discord](https://img.shields.io/badge/chat-discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/dNHY52k)
 
-![](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/mobx.png)
+![MobX.dart](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx.png)
 
-[MobX](https://github.com/mobxjs/mobx) for the Dart language.
+**MobX for Dart and Flutter** — Transparent Functional Reactive Programming (TFRP) with automatic dependency tracking, glitch-free 2-phase change propagation, fine-grained reactive collections, and full Dart Native + WebAssembly (Wasm) support.
 
-> Supercharge the state-management in your Dart apps with Transparent Functional Reactive Programming (TFRP)
+> Documentation, interactive Flutter gallery, and guides: **[mobx.vyuh.tech](https://mobx.vyuh.tech)**
 
-- **[Introduction](#introduction)**
-- **[Core Concepts](#core-concepts)**
-  - [Observables](#observables)
-    - [@observable](#observables)
-    - [@readonly](#readonly)
-    - [@computed](#computed-observables)
-  - [Actions](#actions)
-  - [Reactions](#reactions)
-- **[Contributing](#contributing)**
+---
 
-## Introduction
+## Table of Contents
 
-MobX is a state-management library that makes it simple to connect the
-reactive data of your application with the UI. This wiring is completely automatic
-and feels very natural. As the application-developer, you focus purely on what reactive-data
-needs to be consumed in the UI (and elsewhere) without worrying about keeping the two
-in sync.
+- [Mental Model & Core Vocabulary](#mental-model--core-vocabulary)
+- [Observables & Stores](#observables--stores)
+- [Computed Values](#computed-values)
+- [Actions & Batching](#actions--batching)
+- [Reactive Collections (Fine-Grained)](#reactive-collections-fine-grained)
+- [Reactive Async (`ComputedAsync`, `ObservableFuture`, `ObservableStream`)](#reactive-async)
+- [Reactions, Debounce & Scheduling](#reactions-debounce--scheduling)
+- [Policies & Spying](#policies--spying)
+- [Performance & Architecture](#performance--architecture)
+- [Companion Packages](#companion-packages)
 
-It's not really magic but it does have some smarts around what is being consumed (**observables**)
-and where (**reactions**), and automatically tracks it for you. When the _observables_
-change, all _reactions_ are re-run. What's interesting is that these reactions can be anything from a simple
-console log, a network call to re-rendering the UI.
+---
 
-> MobX has been a very effective library for the JavaScript
-> apps and this port to the Dart language aims to bring the same levels of productivity.
+## Mental Model & Core Vocabulary
 
-### Go deep
+![MobX.dart Reactive Dataflow](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx-reactive-flow.svg)
 
-For a deeper coverage of MobX, do check out [MobX Quick Start Guide](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837). Although the book uses the JavaScript version of MobX, nearly all of the concepts are applicable to Dart and Flutter.
+MobX models your application as a **unidirectional reactive graph**: you mutate **Observables** inside **Actions**, **Computed** values derive and cache state automatically, and **Reactions** (including Flutter's `Observer` and `ObserverCustomPainter`) stay in sync without manual streams, `ChangeNotifier` wiring, or subscriptions.
 
-[![MobX Quick Start Guide book cover](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/book.png)](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837)
+| Concept | Role in the Reactive Graph | Key APIs |
+|---|---|---|
+| **Atom** | The lowest-level reactive unit that reports reads (`reportObserved`) and writes (`reportChanged`), with `onObserved` / `onUnobserved` lifecycle hooks. | `Atom` |
+| **Observable** | Core mutable state. Automatically registers itself as a dependency whenever read inside a tracked context. | `Observable<T>`, `@observable`, `@readonly` |
+| **Computed** | Pure derived state cached by MobX. Lazy, glitch-free, and automatically suspends when unobserved. | `Computed<T>`, `@computed`, `ComputedAsync<T>` |
+| **Action** | Semantic state mutation boundary. Batches all writes atomically so reactions run once when the outermost action completes. | `runInAction`, `@action`, `Action`, `AsyncAction`, `transaction` |
+| **Reaction** | Side-effect observer that tracks observables read during execution and re-runs automatically on change. | `autorun`, `reaction`, `when`, `asyncWhen`, `Observer` |
+| **ReactiveContext** | Runtime engine owning dependency tracking, batching, policies (`ReactiveConfig`), and `spy` listeners. | `mainContext`, `ReactiveContext`, `ReactiveConfig` |
 
-## Core Concepts
+> **Core rule:** *Anything that can be derived from application state should be derived automatically.*
 
-![MobX Triad](https://github.com/mobxjs/mobx.dart/raw/master/docs/src/images/mobx-triad.png)
+---
 
-At the heart of MobX are three important concepts: **Observables**, **Actions** and **Reactions**.
+## Observables & Stores
 
-### Observables
-
-Observables represent the reactive-state of your application. They can be simple scalars to complex object trees. By
-defining the state of the application as a tree of observables, you can expose a _reactive-state-tree_ that the UI
-(or other observers in the app) consume.
-
-A simple reactive-counter is represented by the following observable:
+### Standalone Observables (zero codegen)
 
 ```dart
 import 'package:mobx/mobx.dart';
 
 final counter = Observable(0);
+
+final dispose = autorun((_) {
+  print('Count: ${counter.value}');
+}); // Prints: Count: 0
+
+runInAction(() => counter.value++); // Prints: Count: 1
+
+dispose();
 ```
 
-More complex observables, such as classes, can be created as well.
-
-```dart
-class Counter {
-  Counter() {
-    increment = Action(_increment);
-  }
-
-  final _value = Observable(0);
-  int get value => _value.value;
-
-  set value(int newValue) => _value.value = newValue;
-  Action increment;
-
-  void _increment() {
-    _value.value++;
-  }
-}
-```
-
-On first sight, this does look like some boilerplate code which can quickly go out of hand!
-This is why we added **[mobx_codegen](https://github.com/mobxjs/mobx.dart/tree/master/mobx_codegen)** to the mix that allows you to replace the above code with the following:
+### Annotated Stores (with [`mobx_codegen`](https://pub.dev/packages/mobx_codegen))
 
 ```dart
 import 'package:mobx/mobx.dart';
@@ -103,265 +84,213 @@ abstract class CounterBase with Store {
   @observable
   int value = 0;
 
-  @action
-  void increment() {
-    value++;
-  }
-}
-```
-
-Note the use of annotations to mark the observable properties of the class. Yes, there is some header boilerplate here
-but its fixed for any class. As you build more complex classes this boilerplate
-will fade away and you will mostly focus on the code within the braces.
-
-**Note**: Annotations are available via the **[mobx_codegen](https://github.com/mobxjs/mobx.dart/tree/master/mobx_codegen)** package.
-
-### Readonly
-
-If you want to reduce your code you may want to swap `@observable` for `@readonly`.
-For every private variable it generates a public getter such that the client of your store
-can't change its value. Read more about it [here](https://mobx.netlify.app/api/observable#readonly)
-
-### Computed Observables
-
-> What can be derived, should be derived. Automatically.
-
-The state of your application consists of _**core-state**_ and _**derived-state**_. The _core-state_ is state inherent to the domain you are dealing with. For example, if you have a `Contact` entity, the `firstName` and `lastName` form the _core-state_ of `Contact`. However, `fullName` is _derived-state_, obtained by combining `firstName` and `lastName`.
-
-Such _derived state_, that depends on _core-state_ or _other derived-state_ is called a **Computed Observable**. It is automatically kept in sync when its underlying observables change.
-
-> State in MobX = Core-State + Derived-State
-
-```dart
-import 'package:mobx/mobx.dart';
-
-part 'counter.g.dart';
-
-class Contact = ContactBase with _$Contact;
-
-abstract class ContactBase with Store {
-  @observable
-  String firstName;
-
-  @observable
-  String lastName;
+  @readonly
+  String _status = 'idle';
 
   @computed
-  String get fullName => '$firstName, $lastName';
-
-}
-```
-
-In the example above **`fullName`** is automatically kept in sync if either `firstName` and/or `lastName` changes.
-
-### Actions
-
-Actions are how you mutate the observables. Rather than mutating them directly, actions
-add a semantic meaning to the mutations. For example, instead of just doing `value++`,
-firing an `increment()` action carries more meaning. Besides, actions also batch up
-all the notifications and ensure the changes are notified only after they complete.
-Thus the observers are notified only upon the atomic completion of the action.
-
-Note that actions can also be nested, in which case the notifications go out
-when the top-most action has completed.
-
-```dart
-final counter = Observable(0);
-
-final increment = Action((){
-  counter.value++;
-});
-```
-
-When creating actions inside a class, you can take advantage of annotations!
-
-```dart
-import 'package:mobx/mobx.dart';
-
-part 'counter.g.dart';
-
-class Counter = CounterBase with _$Counter;
-
-abstract class CounterBase with Store {
-  @observable
-  int value = 0;
+  bool get isEven => value.isEven;
 
   @action
   void increment() {
     value++;
+    _status = 'incremented';
   }
 }
 ```
 
-### Reactions
+Use `@readonly` on private fields to generate a public read-only getter while keeping mutations private to the store. See the [Observables guide](https://mobx.vyuh.tech/api/observable) for `@alwaysNotify`, `@MakeObservable(equals: ...)`, and deep equality options.
 
-Reactions complete the _MobX triad_ of **observables**, **actions** and **reactions**. They are
-the observers of the reactive-system and get notified whenever an observable they
-track is changed. Reactions come in few flavors as listed below. All of them
-return a `ReactionDisposer`, a function that can be called to dispose the reaction.
+---
 
-The signatures below show only the required parameters. See the [Reactions API](https://mobx.netlify.app/api/reaction) for all options, such as `name`, `delay`, `timeout` and `onError`.
+## Computed Values
 
-One _striking feature_ of reactions is that they _automatically track_ all the observables without any explicit wiring. The act of _reading an observable_ within a reaction is enough to track it!
-
-> The code you write with MobX appears to be literally ceremony-free!
-
-**`ReactionDisposer autorun(Function(Reaction) fn)`**
-
-Runs the reaction immediately and also on any change in the observables used inside
-`fn`.
+A `Computed<T>` caches its result and only recomputes when an underlying dependency genuinely changes (verified via 2-phase `possiblyStale` → `stale` propagation):
 
 ```dart
-import 'package:mobx/mobx.dart';
+final firstName = Observable('Ada');
+final lastName = Observable('Lovelace');
 
-final greeting = Observable('Hello World');
+final fullName = Computed(() => '${firstName.value} ${lastName.value}');
+```
 
-final dispose = autorun((_){
-  print(greeting.value);
+### Guarding Expensive Computeds & Disposing Derived Resources
+
+- **`requiresReaction`**: Throws a `MobXException` if read outside a reactive context (where caching would be bypassed). Set per-computed or globally on `ReactiveConfig(requiresReaction: true)`.
+- **`onDispose` & `dispose()`**: Automatically releases heavyweight derived objects (such as `ui.Image`, controllers, or handles) whenever the computed produces a new value, suspends after losing all observers, or is explicitly disposed.
+- **`keepAlive`**: Keeps the cached value alive even with zero observers; call `dispose()` when finished to clean up dependencies and trigger `onDispose`.
+- **`equals`**: Supply a custom `EqualityComparer<T>` to suppress downstream notifications when values are logically equivalent.
+
+```dart
+final renderedBitmap = Computed<Bitmap>(
+  () => renderExpensiveBitmap(layers.value),
+  requiresReaction: true,
+  onDispose: (oldBitmap) => oldBitmap.dispose(),
+);
+```
+
+---
+
+## Actions & Batching
+
+Actions group state mutations into an atomic batch. Nested actions flush reactions only when the outermost action finishes:
+
+```dart
+runInAction(() {
+  firstName.value = 'Grace';
+  lastName.value = 'Hopper';
+  // Reactions observing `fullName` run ONCE with "Grace Hopper".
 });
-
-greeting.value = 'Hello MobX';
-
-// Done with the autorun()
-dispose();
-
-
-// Prints:
-// Hello World
-// Hello MobX
 ```
 
-**`ReactionDisposer reaction<T>(T Function(Reaction) fn, void Function(T) effect)`**
-
-Monitors the observables used inside the `fn()` function and runs the `effect()` when
-the `fn()` function returns a different value. Only the observables inside `fn()` are tracked.
+Asynchronous `@action` methods automatically wrap each continuation step in an action while preserving the caller's `Zone` (including guarded error zones like `runZonedGuarded`):
 
 ```dart
-import 'package:mobx/mobx.dart';
-
-final greeting = Observable('Hello World');
-
-final dispose = reaction((_) => greeting.value, (msg) => print(msg));
-
-greeting.value = 'Hello MobX'; // Cause a change
-
-// Done with the reaction()
-dispose();
-
-
-// Prints:
-// Hello MobX
-```
-
-**`ReactionDisposer when(bool Function(Reaction) predicate, void Function() effect)`**
-
-Monitors the observables used inside `predicate()` and runs the `effect()` _when_ it returns `true`. After the `effect()` is run, `when` automatically disposes itself. So you can think of _when_ as a _one-time_ `reaction`. You can also dispose `when()` pre-maturely.
-
-```dart
-import 'package:mobx/mobx.dart';
-
-final greeting = Observable('Hello World');
-
-final dispose = when((_) => greeting.value == 'Hello MobX', () => print('Someone greeted MobX'));
-
-greeting.value = 'Hello MobX'; // Causes a change, runs effect and disposes
-
-
-// Prints:
-// Someone greeted MobX
-```
-
-**`Future<void> asyncWhen(bool Function(Reaction) predicate)`**
-
-Similar to `when` but returns a `Future`, which is fulfilled when the `predicate()` returns _true_. This is a convenient way of waiting for the `predicate()` to turn `true`.
-
-```dart
-final completed = Observable(false);
-
-void waitForCompletion() async {
-  await asyncWhen((_) => completed.value);
-
-  print('Completed');
-}
-```
-
-**Observer**
-
-One of the most visual reactions in the app is the UI. The **Observer** widget (which is part of the **[`flutter_mobx`](https://github.com/mobxjs/mobx.dart/tree/master/flutter_mobx)** package), provides a granular observer of the observables used in its `builder` function. Whenever these observables change, `Observer` rebuilds and renders.
-
-Below is the _Counter_ example in its entirety.
-
-```dart
-import 'package:flutter/material.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:mobx/mobx.dart';
-
-part 'counter.g.dart';
-
-class Counter = CounterBase with _$Counter;
-
-abstract class CounterBase with Store {
-  @observable
-  int value = 0;
-
-  @action
-  void increment() {
-    value++;
-  }
-}
-
-class CounterExample extends StatefulWidget {
-  const CounterExample({Key key}) : super(key: key);
-
-  @override
-  _CounterExampleState createState() => _CounterExampleState();
-}
-
-class _CounterExampleState extends State<CounterExample> {
-  final _counter = Counter();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Counter'),
-        ),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              const Text(
-                'You have pushed the button this many times:',
-              ),
-              Observer(
-                  builder: (_) => Text(
-                        '${_counter.value}',
-                        style: const TextStyle(fontSize: 20),
-                      )),
-            ],
-          ),
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _counter.increment,
-          tooltip: 'Increment',
-          child: const Icon(Icons.add),
-        ),
-      );
+@action
+Future<void> loadProfile(String id) async {
+  isLoading = true;
+  profile = await api.fetchProfile(id);
+  isLoading = false;
 }
 ```
 
 ---
 
-## Contributing
+## Reactive Collections (Fine-Grained)
 
-If you have read up till here, then 🎉🎉🎉. There are couple of ways in which you can contribute to
-the growing community of `MobX.dart`.
+MobX ships reactive drop-in replacements for Dart's core collections, all supporting custom `equals` comparators, `.asObservable()` extensions, `observe(...)` listeners, `nonObservableInner`, and `spy` events:
 
-- Pick up any issue marked with ["good first issue"](https://github.com/mobxjs/mobx.dart/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22)
-- Propose any feature, enhancement
-- Report a bug
-- Fix a bug
-- Participate in a discussion and help in decision making
-- Write and improve some **documentation**. Documentation is super critical and its importance
-  cannot be overstated!
-- Send in a Pull Request :-)
-- Chime in and [![Join the chat at https://discord.gg/dNHY52k](https://img.shields.io/badge/Chat-on%20Discord-lightgrey?style=flat&logo=discord)](https://discord.gg/dNHY52k)
+- **`ObservableList<T>`** — linear-time `removeWhere`/`retainWhere` compaction and live `cast<R>()` views.
+- **`ObservableMap<K, V>`** — **per-key lazy `Atom` tracking**: reading `map[key]` or `map.containsKey(key)` subscribes only to that key (auto-cleaned on `onUnobserved`).
+- **`ObservableSet<T>`** — **per-element lazy `Atom` tracking**: reading `set.contains(item)` or `set.lookup(item)` subscribes only to that element.
+- **`ObservableQueue<T>`** — reactive FIFO/deque `Queue<T>` with `addFirst`, `addLast`, `removeFirst`, `removeLast`, and `Queue.asObservable()`.
+
+![Fine-Grained Collection Tracking](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx-fine-grained-collections.svg)
+
+```dart
+final users = ObservableMap<String, User>.of(
+  initialUsers,
+  equals: (a, b) => a?.updatedAt == b?.updatedAt,
+);
+
+// Only re-runs when `users['42']` changes — updating `users['99']` does NOT trigger this.
+final dispose = autorun((_) => print(users['42']?.name));
+
+final jobQueue = ObservableQueue<String>.of(['sync', 'index']);
+```
+
+---
+
+## Reactive Async
+
+MobX provides three reactive async building blocks:
+
+| Primitive | Best For |
+|---|---|
+| **`ComputedAsync<T>`** / `computedAsync()` | Deriving async data from observables (reactive search, dependent fetches, isolate work) with built-in stale-response cancellation, `keepPreviousValue`, and `debounce`. |
+| **`ObservableFuture<T>`** | Tracking a single `Future`'s reactive `status` (`pending` / `fulfilled` / `rejected`), `value`, and `error`. |
+| **`ObservableStream<T>`** | Turning a Dart `Stream<T>` into a reactive `status`, `value`, and `error` with optional `cancelOnError`. |
+
+![ComputedAsync Lifecycle](https://raw.githubusercontent.com/mobxjs/mobx.dart/main/docs/public/images/mobx-computed-async.svg)
+
+```dart
+final query = Observable('');
+
+final searchResults = computedAsync<List<String>>(
+  () {
+    // Synchronous reads before the first `await` are tracked automatically:
+    final q = query.value;
+    return api.search(q);
+  },
+  initialValue: const [],
+  keepPreviousValue: true, // Keep showing previous results while loading
+  debounce: 300,           // Wait 300ms after typing pauses
+);
+
+// Observe `searchResults.value`, `searchResults.isPending`, `searchResults.error`
+// Stale out-of-order responses are automatically discarded.
+```
+
+---
+
+## Reactions, Debounce & Scheduling
+
+| Reaction | Runs Immediately? | Auto-Disposes? | Typical Use Case |
+|---|---|---|---|
+| `autorun(fn)` | Yes | No | Logging, syncing derived state, continuous effects |
+| `reaction(track, effect)` | Optional (`fireImmediately`) | No | Side effects when a tracked expression changes |
+| `when(predicate, effect)` | Only if initially `true` | Yes (once `true`) | One-shot triggers (e.g. redirect once logged in) |
+| `asyncWhen(predicate)` | Resolves immediately if `true` | Yes | `await`ing a reactive condition inside `async` code |
+
+### Debounce vs Throttle (`delay`) & `cancelPending()`
+
+- **`debounce`** *(ms)*: Resets the timer on every change — fires only after changes pause for the window (ideal for search inputs and auto-save).
+- **`delay`** *(ms)*: Throttles — fires at most once per interval while changes continue.
+- **`disposer.cancelPending()`**: Interrupts a pending debounced or delayed execution **without disposing the reaction**, so future changes still trigger normally.
+
+```dart
+final query = Observable('');
+
+final disposer = reaction<String>(
+  (_) => query.value,
+  (q) => fetchSuggestions(q),
+  debounce: 300,
+);
+
+// Cancel an in-flight debounce (e.g. user cleared/switched filter) while keeping the reaction active:
+disposer.cancelPending();
+
+// Permanently stop the reaction when done:
+disposer();
+```
+
+---
+
+## Policies & Spying
+
+Configure strict invariants and inspect every mutation, action, reaction, and collection change via `ReactiveConfig` and `spy`:
+
+```dart
+mainContext.config = mainContext.config.clone(
+  writePolicy: ReactiveWritePolicy.observed, // Enforce mutations inside actions
+  requiresReaction: false,                   // Set true to forbid uncached Computed reads
+  isSpyEnabled: true,
+);
+
+final disposeSpy = mainContext.spy((event) {
+  if (event is ObservableMapSpyEvent) {
+    print('Map ${event.name} ${event.operation.name} [${event.key}] -> ${event.newValue}');
+  }
+});
+```
+
+Collection spy events include `ObservableListSpyEvent`, `ObservableMapSpyEvent`, `ObservableSetSpyEvent`, and `ObservableQueueSpyEvent` alongside `ObservableValueSpyEvent`, `ComputedValueSpyEvent`, `ActionSpyEvent`, and `ReactionSpyEvent`.
+
+---
+
+## Performance & Architecture
+
+MobX 2.8 is engineered for low-overhead reactive graphs on both **Dart Native** and **Dart WebAssembly (Wasm)**:
+
+- **2-phase change propagation** (`possiblyStale` → `stale`) avoids redundant recomputations in diamond and deep dependency graphs.
+- **Single-observer fast path & flat indexed observer storage** eliminate `Set` allocations and iterator overhead on hot propagation paths.
+- **Zero-`Set` dependency reconciliation** reuses stable dependency arrays and reconciles dynamic graphs in linear time using monotonic stamps.
+- **Fine-grained `ObservableMap` & `ObservableSet` tracking** turns `O(N)` collection fan-out into `O(1)` per-key/per-element notifications (100x+ faster on large observed collections).
+- **Linear-time list filtering** (`removeWhere` / `retainWhere`) and zero-allocation `runInAction` when spy is disabled.
+
+Benchmarks and methodology live in [`mobx/benchmark/`](https://github.com/mobxjs/mobx.dart/tree/main/mobx/benchmark).
+
+---
+
+## Companion Packages
+
+| Package | Description |
+|---|---|
+| **[`flutter_mobx`](https://pub.dev/packages/flutter_mobx)** | `Observer`, `Observer.withBuiltChild`, `ObserverCustomPainter`, `ReactionBuilder`, `MultiReactionBuilder`, and observer widget base classes for Flutter. |
+| **[`mobx_codegen`](https://pub.dev/packages/mobx_codegen)** | Code generator for `@observable`, `@readonly`, `@computed`, `@action`, and `@StoreConfig`. |
+| **[`mobx_lint`](https://pub.dev/packages/mobx_lint)** | IDE assists and lints for MobX & Flutter (`Wrap with Observer`). |
+
+### Go Deeper
+
+- Official docs & live Flutter gallery: **[mobx.vyuh.tech](https://mobx.vyuh.tech)**
+- Book: [MobX Quick Start Guide](https://www.packtpub.com/en-us/product/mobx-quick-start-guide-9781789344837) — concepts apply 100% to Dart and Flutter.
+- Community: [GitHub Issues](https://github.com/mobxjs/mobx.dart/issues) · [Discord](https://discord.gg/dNHY52k)

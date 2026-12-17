@@ -555,7 +555,7 @@ See the [API families guide](/api/) for usage and ownership. This declaration is
 ### Computed
 
 ```dart
-Computed<T>(T Function() fn, {String? name, ReactiveContext? context, bool Function(T?, T?)? equals, bool? keepAlive})
+Computed<T>(T Function() fn, {String? name, ReactiveContext? context, bool Function(T?, T?)? equals, bool? keepAlive, bool? requiresReaction, void Function(T)? onDispose})
 ```
 
 Creates a computed value with an optional [name].
@@ -574,7 +574,18 @@ by providing an [equals] comparator.
 
 [keepAlive]
 This avoids suspending computed values when they are not being observed by anything.
-Can potentially create memory leaks.
+Can potentially create memory leaks; call [dispose] when done.
+
+[requiresReaction]
+When true, reading this computed value outside a reactive context (while
+unobserved and not [keepAlive]) throws a [MobXException] instead of
+performing an uncached recomputation. Overrides [ReactiveConfig.requiresReaction].
+
+[onDispose]
+Optional cleanup callback invoked with the previous value whenever this
+computed produces a new value, suspends after losing all observers, or is
+explicitly disposed via [dispose]. Useful for releasing heavyweight derived
+resources (e.g. images, controllers, subscriptions).
 
 ```dart
 var x = Observable(10);
@@ -641,6 +652,15 @@ T get value
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+### dispose
+
+```dart
+void dispose()
+```
+
+Explicitly clears tracked dependencies and invokes [onDispose] (if set)
+for the cached value. Useful for cleaning up `keepAlive: true` computeds.
+
 ### computeValue
 
 ```dart
@@ -664,6 +684,230 @@ String toString()
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## ComputedAsync
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ComputedAsync<T> implements ObservableValue<T?>
+```
+
+A reactive async derivation that tracks observables read synchronously in
+[fn] (before its first `await`), executes the resulting [Future], and
+exposes reactive [value], [status], [error], and [future] properties.
+
+Key behaviors:
+- **Lazy & auto-suspending**: By default (`keepAlive: false`), computation
+  starts only when observed by a reaction/computed and automatically disposes
+  its internal reaction when all observers go away.
+- **Stale-result cancellation**: If tracked observables change while a
+  previous [Future] is still in flight, the stale completion/error is
+  silently discarded so out-of-order responses never overwrite newer state.
+- **Previous-value retention**: When [keepPreviousValue] is `true` (default),
+  [value] keeps the last fulfilled value while a new request is pending.
+- **Optional [debounce]**: Debounces re-evaluations by the given number of
+  milliseconds (e.g. for reactive search queries).
+
+```dart
+final query = Observable('');
+final results = ComputedAsync<List<String>>(
+  () {
+    final q = query.value;
+    return api.search(q);
+  },
+  initialValue: const [],
+  debounce: 300,
+);
+```
+
+### ComputedAsync
+
+```dart
+ComputedAsync<T>(Future<T> Function() fn, {T? initialValue, bool keepPreviousValue = true, bool keepAlive = false, int? debounce, String? name, ReactiveContext? context, void Function(Object, StackTrace)? onError})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### name
+
+```dart
+String name
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isDisposed
+
+```dart
+bool isDisposed
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+T? value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### status
+
+```dart
+FutureStatus status
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isPending
+
+```dart
+bool isPending
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isFulfilled
+
+```dart
+bool isFulfilled
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isRejected
+
+```dart
+bool isRejected
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### error
+
+```dart
+Object? error
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### stackTrace
+
+```dart
+StackTrace? stackTrace
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### future
+
+```dart
+ObservableFuture<T>? future
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### name
+
+```dart
+String get name
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isDisposed
+
+```dart
+bool get isDisposed
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+T? get value
+```
+
+The current value: the last fulfilled result, or [initialValue] before the
+first completion (or while pending if [keepPreviousValue] is `false`).
+
+### status
+
+```dart
+FutureStatus get status
+```
+
+The current [FutureStatus] (`pending`, `fulfilled`, or `rejected`).
+
+### isPending
+
+```dart
+bool get isPending
+```
+
+Whether an async evaluation is currently in progress.
+
+### isFulfilled
+
+```dart
+bool get isFulfilled
+```
+
+Whether the latest evaluation completed successfully.
+
+### isRejected
+
+```dart
+bool get isRejected
+```
+
+Whether the latest evaluation failed with an error.
+
+### error
+
+```dart
+Object? get error
+```
+
+The error from the latest evaluation if [isRejected], otherwise `null`.
+
+### stackTrace
+
+```dart
+StackTrace? get stackTrace
+```
+
+The stack trace associated with [error], if available.
+
+### future
+
+```dart
+ObservableFuture<T>? get future
+```
+
+The current [ObservableFuture] representing the latest evaluation, or
+`null` if not yet evaluated.
+
+### refresh
+
+```dart
+Future<T> refresh()
+```
+
+Forces a fresh evaluation immediately, discarding any in-flight request
+and cancelling any pending debounce timer.
+
+### dispose
+
+```dart
+void dispose()
+```
+
+Permanently disposes this [ComputedAsync], cancelling any pending debounce
+timer and ignoring any in-flight future completions.
 
 ## ComputedMethod
 
@@ -1852,7 +2096,7 @@ list[0] = 100; // autorun prints 100
 ### ObservableList
 
 ```dart
-ObservableList<T>({ReactiveContext? context, String? name})
+ObservableList<T>({ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -1860,7 +2104,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableList.of
 
 ```dart
-ObservableList<T>.of(Iterable<T> elements, {ReactiveContext? context, String? name})
+ObservableList<T>.of(Iterable<T> elements, {ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2206,6 +2450,128 @@ ObservableList<T> asObservable({ReactiveContext? context, String? name})
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+## ObservableListSpyEvent
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ObservableListSpyEvent extends SpyEvent
+```
+
+Spy event emitted when an [ObservableList] is mutated.
+
+### ObservableListSpyEvent
+
+```dart
+ObservableListSpyEvent(dynamic object, {required String name, required OperationType operation, int? index, dynamic newValue, dynamic oldValue, List<dynamic>? added, List<dynamic>? removed})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### index
+
+```dart
+int? index
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### newValue
+
+```dart
+dynamic newValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### oldValue
+
+```dart
+dynamic oldValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### added
+
+```dart
+List<dynamic>? added
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### removed
+
+```dart
+List<dynamic>? removed
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType get operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### index
+
+```dart
+int? get index
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### newValue
+
+```dart
+dynamic get newValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### oldValue
+
+```dart
+dynamic get oldValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### added
+
+```dart
+List<dynamic>? get added
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### removed
+
+```dart
+List<dynamic>? get removed
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### toString
+
+```dart
+String toString()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
 ## ObservableMap
 
 Import: `package:mobx/mobx.dart`
@@ -2232,7 +2598,7 @@ map['first'] = 100; // autorun prints 100
 ### ObservableMap
 
 ```dart
-ObservableMap<K, V>({ReactiveContext? context, String? name})
+ObservableMap<K, V>({ReactiveContext? context, String? name, bool Function(V?, V?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2240,7 +2606,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableMap.of
 
 ```dart
-ObservableMap<K, V>.of(Map<K, V> other, {ReactiveContext? context, String? name})
+ObservableMap<K, V>.of(Map<K, V> other, {ReactiveContext? context, String? name, bool Function(V?, V?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2248,7 +2614,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableMap.linkedHashMapFrom
 
 ```dart
-ObservableMap<K, V>.linkedHashMapFrom(Map<K, V> other, {ReactiveContext? context, String? name})
+ObservableMap<K, V>.linkedHashMapFrom(Map<K, V> other, {ReactiveContext? context, String? name, bool Function(V?, V?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2256,7 +2622,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableMap.splayTreeMapFrom
 
 ```dart
-ObservableMap<K, V>.splayTreeMapFrom(Map<K, V> other, {int Function(K, K)? compare, bool Function(dynamic)? isValidKey, ReactiveContext? context, String? name})
+ObservableMap<K, V>.splayTreeMapFrom(Map<K, V> other, {int Function(K, K)? compare, bool Function(dynamic)? isValidKey, ReactiveContext? context, String? name, bool Function(V?, V?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2465,6 +2831,460 @@ ObservableMap<K, V> asObservable({ReactiveContext? context, String? name})
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+## ObservableMapSpyEvent
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ObservableMapSpyEvent extends SpyEvent
+```
+
+Spy event emitted when an [ObservableMap] is mutated.
+
+### ObservableMapSpyEvent
+
+```dart
+ObservableMapSpyEvent(dynamic object, {required String name, required OperationType operation, dynamic key, dynamic newValue, dynamic oldValue})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### key
+
+```dart
+dynamic key
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### newValue
+
+```dart
+dynamic newValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### oldValue
+
+```dart
+dynamic oldValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType get operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### key
+
+```dart
+dynamic get key
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### newValue
+
+```dart
+dynamic get newValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### oldValue
+
+```dart
+dynamic get oldValue
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### toString
+
+```dart
+String toString()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## ObservableQueue
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ObservableQueue<T> with Iterable<T> implements Queue<T>, Listenable<QueueChange<T>>
+```
+
+An observable counterpart to Dart's [Queue].
+
+Tracks read operations (such as [first], [last], [length], [iterator]) and
+notifies observers and listeners on mutations ([add], [addFirst], [addLast],
+[removeFirst], [removeLast], [remove], [removeWhere], [retainWhere], [clear]).
+
+```dart
+final queue = ObservableQueue<int>.of([1, 2]);
+
+autorun((_) {
+  print(queue.isEmpty ? 'empty' : queue.first);
+}); // prints 1
+
+queue.removeFirst(); // prints 2
+```
+
+### ObservableQueue
+
+```dart
+ObservableQueue<T>({ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### ObservableQueue.of
+
+```dart
+ObservableQueue<T>.of(Iterable<T> elements, {ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### nonObservableInner
+
+```dart
+Queue<T> nonObservableInner
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### name
+
+```dart
+String name
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### iterator
+
+```dart
+Iterator<T> iterator
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### length
+
+```dart
+int length
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isEmpty
+
+```dart
+bool isEmpty
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isNotEmpty
+
+```dart
+bool isNotEmpty
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### first
+
+```dart
+T first
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### last
+
+```dart
+T last
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### single
+
+```dart
+T single
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### nonObservableInner
+
+```dart
+Queue<T> get nonObservableInner
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### name
+
+```dart
+String get name
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### iterator
+
+```dart
+Iterator<T> get iterator
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### length
+
+```dart
+int get length
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isEmpty
+
+```dart
+bool get isEmpty
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### isNotEmpty
+
+```dart
+bool get isNotEmpty
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### first
+
+```dart
+T get first
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### last
+
+```dart
+T get last
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### single
+
+```dart
+T get single
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### elementAt
+
+```dart
+T elementAt(int index)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### add
+
+```dart
+void add(T value)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### addFirst
+
+```dart
+void addFirst(T value)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### addLast
+
+```dart
+void addLast(T value)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### addAll
+
+```dart
+void addAll(Iterable<T> iterable)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### removeFirst
+
+```dart
+T removeFirst()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### removeLast
+
+```dart
+T removeLast()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### remove
+
+```dart
+bool remove(Object? value)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### removeWhere
+
+```dart
+void removeWhere(bool Function(T) test)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### retainWhere
+
+```dart
+void retainWhere(bool Function(T) test)
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### clear
+
+```dart
+void clear()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### cast
+
+```dart
+Queue<R> cast<R>()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### observe
+
+```dart
+void Function() observe(void Function(QueueChange<T>) listener, {bool fireImmediately = false})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## ObservableQueueExtension
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+extension ObservableQueueExtension<T> on Queue<T>
+```
+
+Turn a [Queue] into an [ObservableQueue].
+
+### asObservable
+
+```dart
+ObservableQueue<T> asObservable({ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## ObservableQueueSpyEvent
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ObservableQueueSpyEvent extends SpyEvent
+```
+
+Spy event emitted when an [ObservableQueue] is mutated.
+
+### ObservableQueueSpyEvent
+
+```dart
+ObservableQueueSpyEvent(dynamic object, {required String name, required OperationType operation, dynamic value})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+dynamic value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType get operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+dynamic get value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### toString
+
+```dart
+String toString()
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
 ## ObservableSet
 
 Import: `package:mobx/mobx.dart`
@@ -2489,7 +3309,7 @@ set.add(4); // prints {1, 2, 3, 4}
 ### ObservableSet
 
 ```dart
-ObservableSet<T>({ReactiveContext? context, String? name})
+ObservableSet<T>({ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2497,7 +3317,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableSet.of
 
 ```dart
-ObservableSet<T>.of(Iterable<T> other, {ReactiveContext? context, String? name})
+ObservableSet<T>.of(Iterable<T> other, {ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2505,7 +3325,7 @@ Uses the enclosing type’s contract. Constructor parameters configure this inst
 ### ObservableSet.splayTreeSetFrom
 
 ```dart
-ObservableSet<T>.splayTreeSetFrom(Iterable<T> other, {int Function(T, T)? compare, bool Function(dynamic)? isValidKey, ReactiveContext? context, String? name})
+ObservableSet<T>.splayTreeSetFrom(Iterable<T> other, {int Function(T, T)? compare, bool Function(dynamic)? isValidKey, ReactiveContext? context, String? name, bool Function(T?, T?)? equals})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -2693,6 +3513,64 @@ Turn the Set into an ObservableSet.
 
 ```dart
 ObservableSet<T> asObservable({ReactiveContext? context, String? name})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## ObservableSetSpyEvent
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class ObservableSetSpyEvent extends SpyEvent
+```
+
+Spy event emitted when an [ObservableSet] is mutated.
+
+### ObservableSetSpyEvent
+
+```dart
+ObservableSetSpyEvent(dynamic object, {required String name, required OperationType operation, dynamic value})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+dynamic value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### operation
+
+```dart
+OperationType get operation
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+dynamic get value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### toString
+
+```dart
+String toString()
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -3424,6 +4302,82 @@ List<OperationType> get values
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+## QueueChange
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+class QueueChange<T>
+```
+
+Change notification payload emitted by [ObservableQueue].
+
+### QueueChange
+
+```dart
+QueueChange<T>({required ObservableQueue<T> object, required OperationType type, required T? value})
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### object
+
+```dart
+ObservableQueue<T> object
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### type
+
+```dart
+OperationType type
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+T? value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### object
+
+```dart
+ObservableQueue<T> get object
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### type
+
+```dart
+OperationType get type
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### value
+
+```dart
+T? get value
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+## QueueChangeListener
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+typedef QueueChangeListener<in T> = void Function(QueueChange<T>)
+```
+
+See the [API families guide](/api/) for usage and ownership. This declaration is part of the public export surface.
+
 ## Reaction
 
 Import: `package:mobx/mobx.dart`
@@ -3523,7 +4477,7 @@ In the above code, `dispose` is of type `ReactionDisposer`.
 ### ReactionDisposer
 
 ```dart
-ReactionDisposer(Reaction reaction)
+ReactionDisposer(Reaction reaction, {void Function()? onCancelPending})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -3543,6 +4497,16 @@ Reaction get reaction
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
+### cancelPending
+
+```dart
+void cancelPending()
+```
+
+Cancels any pending delayed, debounced, or scheduled execution without
+disposing the underlying [reaction]. Future observable changes will
+continue to trigger this reaction normally.
 
 ### call
 
@@ -3635,7 +4599,7 @@ Configuration used by [ReactiveContext]
 ### ReactiveConfig
 
 ```dart
-ReactiveConfig({bool disableErrorBoundaries = false, ReactiveWritePolicy writePolicy = ReactiveWritePolicy.observed, ReactiveReadPolicy readPolicy = ReactiveReadPolicy.never, int maxIterations = 100, bool isSpyEnabled = false})
+ReactiveConfig({bool disableErrorBoundaries = false, ReactiveWritePolicy writePolicy = ReactiveWritePolicy.observed, ReactiveReadPolicy readPolicy = ReactiveReadPolicy.never, int maxIterations = 100, bool isSpyEnabled = false, bool requiresReaction = false})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -3689,6 +4653,16 @@ bool isSpyEnabled
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+### requiresReaction
+
+```dart
+bool requiresReaction
+```
+
+When true, reading a [Computed] outside a reactive context (when it is
+neither observed nor `keepAlive`) throws a [MobXException] instead of
+performing an uncached recomputation.
+
 ### main
 
 ```dart
@@ -3737,10 +4711,18 @@ bool get isSpyEnabled
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
 
+### requiresReaction
+
+```dart
+bool get requiresReaction
+```
+
+Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
+
 ### clone
 
 ```dart
-ReactiveConfig clone({bool? disableErrorBoundaries, ReactiveWritePolicy? writePolicy, ReactiveReadPolicy? readPolicy, int? maxIterations, bool? isSpyEnabled})
+ReactiveConfig clone({bool? disableErrorBoundaries, ReactiveWritePolicy? writePolicy, ReactiveReadPolicy? readPolicy, int? maxIterations, bool? isSpyEnabled, bool? requiresReaction})
 ```
 
 Uses the enclosing type’s contract. Constructor parameters configure this instance; accessors expose its current state. For standard collection or widget overrides, the corresponding Dart or Flutter contract also applies.
@@ -4688,7 +5670,7 @@ await asyncWhen((_) => x.value > 10);
 Import: `package:mobx/mobx.dart`
 
 ```dart
-ReactionDisposer autorun(dynamic Function(Reaction) fn, {String? name, int? delay, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})
+ReactionDisposer autorun(dynamic Function(Reaction) fn, {String? name, int? delay, int? debounce, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})
 ```
 
 Executes the specified [fn], whenever the dependent observables change. It returns
@@ -4697,6 +5679,7 @@ a disposer that can be used to dispose the autorun.
 Optional configuration:
 * [name]: debug name for this reaction
 * [delay]: Number of milliseconds that can be used to throttle the effect function. If zero (default), no throttling happens.
+* [debounce]: Number of milliseconds to debounce re-runs. Unlike [delay] (which throttles), each invalidation resets the timer so the reaction only runs after changes pause for [debounce] ms. Cannot be combined with [delay] or [scheduler].
 * [context]: the [ReactiveContext] to use. By default the [mainContext] is used.
 * [scheduler]: Set a custom scheduler to determine how re-running the autorun function should be scheduled. It takes a function that should be invoked at some point in the future.
 * [onError]: By default, any exception thrown inside an reaction will be logged, but not further thrown. This is to make sure that an exception in one reaction does not prevent the scheduled execution of other, possibly unrelated reactions. This also allows reactions to recover from exceptions. Throwing an exception does not break the tracking done by MobX, so subsequent runs of the reaction might complete normally again if the cause for the exception is removed. This option allows overriding that behavior. It is possible to set a global error handler or to disable catching errors completely using [ReactiveConfig].
@@ -4726,6 +5709,16 @@ ComputedMethod get computed
 ```
 
 See the [API families guide](/api/) for usage and ownership. This declaration is part of the public export surface.
+
+## computedAsync
+
+Import: `package:mobx/mobx.dart`
+
+```dart
+ComputedAsync<T> computedAsync<T>(Future<T> Function() fn, {T? initialValue, bool keepPreviousValue = true, bool keepAlive = false, int? debounce, String? name, ReactiveContext? context, void Function(Object, StackTrace)? onError})
+```
+
+Convenience factory for creating a [ComputedAsync].
 
 ## createContext
 
@@ -4778,7 +5771,7 @@ See the [API families guide](/api/) for usage and ownership. This declaration is
 Import: `package:mobx/mobx.dart`
 
 ```dart
-ReactionDisposer reaction<T>(T Function(Reaction) fn, void Function(T) effect, {String? name, int? delay, bool? fireImmediately, bool Function(T?, T?)? equals, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})
+ReactionDisposer reaction<T>(T Function(Reaction) fn, void Function(T) effect, {String? name, int? delay, int? debounce, bool? fireImmediately, bool Function(T?, T?)? equals, ReactiveContext? context, Timer Function(void Function())? scheduler, void Function(Object, Reaction)? onError})
 ```
 
 Executes the [fn] function and tracks the observables used in it. Returns
@@ -4787,6 +5780,7 @@ a function to dispose the reaction.
 Optional configuration:
 * [name]: debug name for this reaction
 * [delay]: Number of milliseconds that can be used to throttle the effect function. If zero (default), no throttling happens.
+* [debounce]: Number of milliseconds to debounce re-runs. Unlike [delay] (which throttles), each invalidation resets the timer so the reaction only runs after changes pause for [debounce] ms. Cannot be combined with [delay] or [scheduler].
 * [context]: the [ReactiveContext] to use. By default the [mainContext] is used.
 * [scheduler]: Set a custom scheduler to determine how re-running the autorun function should be scheduled. It takes a function that should be invoked at some point in the future.
 * [onError]: By default, any exception thrown inside an reaction will be logged, but not further thrown. This is to make sure that an exception in one reaction does not prevent the scheduled execution of other, possibly unrelated reactions. This also allows reactions to recover from exceptions. Throwing an exception does not break the tracking done by MobX, so subsequent runs of the reaction might complete normally again if the cause for the exception is removed. This option allows overriding that behavior. It is possible to set a global error handler or to disable catching errors completely using [ReactiveConfig].

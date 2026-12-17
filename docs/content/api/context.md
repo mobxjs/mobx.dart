@@ -29,12 +29,16 @@ configuration is passed, it will use the defaults.
 
 ## ReactiveConfig
 
-#### `ReactiveConfig({bool disableErrorBoundaries, ReactiveWritePolicy writePolicy, ReactiveReadPolicy readPolicy, int maxIterations})`
+#### `ReactiveConfig({bool? disableErrorBoundaries, ReactiveWritePolicy? writePolicy, ReactiveReadPolicy? readPolicy, int? maxIterations, bool? isSpyEnabled, bool? requiresReaction})`
 
 - **`disableErrorBoundaries`**: When `true`, MobX will not guard against
   exceptions thrown during reactions. By default, it is `false`, which means
   MobX will catch unhandled exceptions and ensure the consistency of the
   reactive system.
+- **`requiresReaction`**: When `true`, reading a `Computed` value outside an
+  active reaction throws a `MobXException` (unless overridden per-computed via
+  `Computed(..., requiresReaction: false)`). Defaults to `false`. Useful in
+  tests and strict mode to catch accidental uncached recomputations.
 - **`writePolicy`**: This is an enumeration of the various behaviors in MobX for
   dealing with stray observable mutations. Stray mutations are those that are
   **not** wrapped in actions. By default, it is set to `observed`. This means if

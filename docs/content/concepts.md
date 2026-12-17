@@ -6,12 +6,13 @@ title: Core Concepts
 
 
 <img
-  src="/images/mobx-triad.png"
-  alt="The Triad of MobX, consisting of Observable, Actions and Reactions"
+  src="/images/mobx-reactive-flow.svg"
+  alt="MobX Reactive Flow: Actions mutate Observables, which update Computed and ComputedAsync derivations and trigger Reactions"
 />
 
-At the heart of MobX are three important concepts: **Observables**, **Actions**
-and **Reactions**.
+At the heart of MobX are three important concepts: **Observables**, **Actions**,
+and **Reactions** — bridged by lazy, memoized **Computed** (and **ComputedAsync**)
+derivations.
 
 ## Observables
 
@@ -182,7 +183,7 @@ called to dispose the reaction.
 
 The signatures below show only the required parameters. See the
 [Reactions API](/api/reaction) for all options, such as `name`, `delay`,
-`timeout` and `onError`.
+`debounce`, `timeout`, `onError`, and `ReactionDisposer.cancelPending()`.
 
 One _striking feature_ of reactions is that they _automatically track_ all the
 observables without any explicit wiring. The act of _reading an observable_
