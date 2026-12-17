@@ -10,7 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+      - name: Check if mobx has new version
+        id: check
+        run: |
+          LOCAL=$(grep -E '^version:' mobx/pubspec.yaml | awk '{print $2}')
+          REMOTE=$(curl -sf https://pub.dev/api/packages/mobx | jq -r '.latest.version')
+          echo "mobx local=$LOCAL remote=$REMOTE"
+          if [ "$LOCAL" != "$REMOTE" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish core if new
+        if: steps.check.outputs.should_publish == 'true'
         uses: k-paxian/dart-package-publisher@master
         with:
           flutter: true
@@ -31,7 +43,20 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
+      - name: Check if package has new version
+        id: check
+        run: |
+          LOCAL=$(grep -E '^version:' ${{ matrix.package }}/pubspec.yaml | awk '{print $2}')
+          REMOTE=$(curl -sf https://pub.dev/api/packages/${{ matrix.package }} | jq -r '.latest.version')
+          echo "${{ matrix.package }} local=$LOCAL remote=$REMOTE"
+          if [ "$LOCAL" != "$REMOTE" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish if new
+        if: steps.check.outputs.should_publish == 'true'
         id: publish
         uses: k-paxian/dart-package-publisher@master
         with:
@@ -43,7 +68,7 @@ jobs:
           skipTests: true
 
       - name: Tag commit
-        if: steps.publish.outputs.success
+        if: steps.check.outputs.should_publish == 'true' && steps.publish.outputs.success
         uses: hole19/git-tag-action@master
         env:
           TAG: ${{steps.publish.outputs.package}}-${{steps.publish.outputs.localVersion}}
@@ -60,7 +85,20 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
+      - name: Check if package has new version
+        id: check
+        run: |
+          LOCAL=$(grep -E '^version:' ${{ matrix.package }}/pubspec.yaml | awk '{print $2}')
+          REMOTE=$(curl -sf https://pub.dev/api/packages/${{ matrix.package }} | jq -r '.latest.version')
+          echo "${{ matrix.package }} local=$LOCAL remote=$REMOTE"
+          if [ "$LOCAL" != "$REMOTE" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish if new
+        if: steps.check.outputs.should_publish == 'true'
         id: publish
         uses: k-paxian/dart-package-publisher@master
         with:
@@ -72,7 +110,7 @@ jobs:
           skipTests: true
 
       - name: Tag commit
-        if: steps.publish.outputs.success
+        if: steps.check.outputs.should_publish == 'true' && steps.publish.outputs.success
         uses: hole19/git-tag-action@master
         env:
           TAG: ${{steps.publish.outputs.package}}-${{steps.publish.outputs.localVersion}}
