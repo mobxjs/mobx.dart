@@ -1,5 +1,8 @@
 // ignore_for_file: avoid_print, non_constant_identifier_names
 
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -376,6 +379,83 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets(
+      'Observer rebuilds in the same frame when observable changes during '
+      'SchedulerPhase.transientCallbacks', (tester) async {
+    final obs = Observable(0);
+    final observedPhases = <SchedulerPhase>[];
+    final builtValues = <({int frame, int value})>[];
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Observer(
+          builder: (_) => _TickerValueView(
+            value: obs.value,
+            onTick: (frame) {
+              observedPhases.add(SchedulerBinding.instance.schedulerPhase);
+              obs.value = frame;
+            },
+            onBuild: (frame, value) {
+              builtValues.add((frame: frame, value: value));
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('value: 0'), findsOneWidget);
+
+    for (var expectedFrame = 1; expectedFrame <= 3; expectedFrame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text('value: $expectedFrame'), findsOneWidget);
+    }
+
+    expect(
+      observedPhases,
+      everyElement(SchedulerPhase.transientCallbacks),
+    );
+    expect(
+      builtValues,
+      equals([
+        (frame: 0, value: 0),
+        (frame: 1, value: 1),
+        (frame: 2, value: 2),
+        (frame: 3, value: 3),
+      ]),
+    );
+  });
+
+  testWidgets(
+      'Observer rebuilds in the same frame when observable changes during '
+      'SchedulerPhase.midFrameMicrotasks', (tester) async {
+    final obs = Observable(0);
+    SchedulerPhase? observedPhase;
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Observer(
+          builder: (_) => Text('value: ${obs.value}'),
+        ),
+      ),
+    );
+
+    expect(find.text('value: 0'), findsOneWidget);
+
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      scheduleMicrotask(() {
+        observedPhase = SchedulerBinding.instance.schedulerPhase;
+        obs.value = 1;
+      });
+    });
+
+    await tester.pump();
+
+    expect(observedPhase, equals(SchedulerPhase.midFrameMicrotasks));
+    expect(find.text('value: 1'), findsOneWidget);
+  });
+
   group('ReactionBuilder', () {
     testWidgets('Reaction is invoked on init', (tester) async {});
 
@@ -618,5 +698,50 @@ mixin _$_ObserverRebuildTestMyStore on __ObserverRebuildTestMyStore, Store {
     return '''
 
     ''';
+  }
+}
+
+class _TickerValueView extends StatefulWidget {
+  const _TickerValueView({
+    required this.value,
+    required this.onTick,
+    required this.onBuild,
+  });
+
+  final int value;
+  final void Function(int frame) onTick;
+  final void Function(int frame, int value) onBuild;
+
+  @override
+  State<_TickerValueView> createState() => _TickerValueViewState();
+}
+
+class _TickerValueViewState extends State<_TickerValueView>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  int _frame = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((_) {
+      setState(() {
+        _frame++;
+      });
+      widget.onTick(_frame);
+    })
+      ..start();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    widget.onBuild(_frame, widget.value);
+    return Text('value: ${widget.value}');
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
   }
 }

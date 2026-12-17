@@ -85,17 +85,16 @@ mixin ObserverElementMixin on ComponentElement {
     // 1. https://github.com/mobxjs/mobx.dart/issues/768
     // 2. https://stackoverflow.com/a/64702218/4619958
     // 3. https://stackoverflow.com/questions/71367080
+    // 4. https://github.com/mobxjs/mobx.dart/issues/1096
 
-    // if there's a current frame,
+    // Only defer when we are in the build/layout/paint pipeline
+    // (`persistentCallbacks`), where calling `markNeedsBuild` immediately can
+    // fail. All other phases (`idle`, `transientCallbacks`,
+    // `midFrameMicrotasks`, and `postFrameCallbacks`) are safe to mark dirty
+    // immediately so updates from Tickers/animations rebuild in the same frame.
     final schedulerPhase =
         _ambiguate(SchedulerBinding.instance)!.schedulerPhase;
-    final shouldWait =
-        // surely, `idle` is ok
-        schedulerPhase != SchedulerPhase.idle &&
-            // By experience, it is safe to do something like
-            // `SchedulerBinding.addPostFrameCallback((_) => someObservable.value = newValue)`
-            // So it is safe if we are in this phase
-            schedulerPhase != SchedulerPhase.postFrameCallbacks;
+    final shouldWait = schedulerPhase == SchedulerPhase.persistentCallbacks;
     if (shouldWait) {
       // uncomment to log
       // print('hi wait phase=$schedulerPhase');
