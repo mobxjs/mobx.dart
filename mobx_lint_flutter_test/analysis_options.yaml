@@ -1,0 +1,6 @@
+# Keep the golden assist fixture byte-identical across Flutter SDK upgrades
+# (e.g. Flutter 3.47+ deprecating package:flutter/material.dart) while still
+# running dart analyze --fatal-infos on the test suite.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
