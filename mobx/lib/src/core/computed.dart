@@ -164,10 +164,19 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
       }
     } else {
       reportObserved();
-      if (_dependenciesState != DerivationState.upToDate &&
-          _context._shouldCompute(this)) {
-        if (_trackAndCompute()) {
-          _context._propagateChangeConfirmed(this);
+      if (_dependenciesState != DerivationState.upToDate) {
+        // Track inside a batch, as reactions do. Outside one, the computeds
+        // read here would take the untracked path above and never become
+        // dependencies, and those dropped by this run would stay pending
+        // unobservation until a later batch suspends them, possibly in the
+        // middle of their own untracked read.
+        _context.startBatch();
+        try {
+          if (_context._shouldCompute(this) && _trackAndCompute()) {
+            _context._propagateChangeConfirmed(this);
+          }
+        } finally {
+          _context.endBatch();
         }
       }
     }

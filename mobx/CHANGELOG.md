@@ -1,3 +1,7 @@
+## 2.8.2
+
+ - **FIX**(mobx): re-track a computed inside a batch when it is read outside a reaction or action, as reactions already do. Before, the computeds it read could go unrecorded as its dependencies, so it kept an outdated value, and a computed it stopped reading could be suspended during its own next read, which then returned `null` or threw a `TypeError`.
+
 ## 2.8.1
 
  - **DOCS**(mobx): overhaul package README with reactive architecture diagrams (`mobx-reactive-flow.svg`, `mobx-fine-grained-collections.svg`, `mobx-computed-async.svg`), core vocabulary glossary, Dart 3 examples for MobX 2.8 features, and updated `mobx.vyuh.tech` links and `for-the-badge` badges.

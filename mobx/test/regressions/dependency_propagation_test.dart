@@ -324,4 +324,139 @@ void main() {
       );
     }
   });
+
+  // A computed with observers is re-tracked when it is read outside a reaction
+  // or action, for example by a keepAlive computed or by computeds that were
+  // read inside an action.
+  group('computed re-tracked outside a batch', () {
+    test('records a computed that another computed just dropped', () {
+      final context = ReactiveContext();
+      final a = Observable(1, context: context);
+      final flip = Observable(false, context: context);
+      final inner = Computed(() => a.value, context: context);
+      final other = Computed(
+        () => flip.value ? 0 : inner.value,
+        context: context,
+        keepAlive: true,
+      );
+      final outer = Computed(
+        () => flip.value ? inner.value : 0,
+        context: context,
+        keepAlive: true,
+      );
+      runInAction(() {
+        other.value;
+        outer.value;
+      }, context: context);
+
+      runInAction(() => flip.value = true, context: context);
+      expect(other.value, 0); // drops inner, which stays up to date
+      expect(outer.value, 1); // reads inner
+      runInAction(() => a.value = 2, context: context);
+      expect(outer.value, 2);
+    });
+
+    test('records a dropped computed when observed by computeds read in an '
+        'action', () {
+      final context = ReactiveContext();
+      final a = Observable(1, context: context);
+      final flip = Observable(false, context: context);
+      final inner = Computed(() => a.value, context: context);
+      final other = Computed(
+        () => flip.value ? 0 : inner.value,
+        context: context,
+      );
+      final outer = Computed(
+        () => flip.value ? inner.value : 0,
+        context: context,
+      );
+      final otherReader = Computed(() => other.value, context: context);
+      final outerReader = Computed(() => outer.value, context: context);
+      runInAction(() {
+        otherReader.value;
+        outerReader.value;
+      }, context: context);
+
+      runInAction(() => flip.value = true, context: context);
+      expect(other.value, 0);
+      expect(outer.value, 1);
+      runInAction(() => a.value = 2, context: context);
+      expect(outer.value, 2);
+    });
+
+    test('observes the computed it reads instead of its dependencies', () {
+      final context = ReactiveContext();
+      final a = Observable(1, context: context);
+      final inner = Computed(() => a.value > 0, context: context);
+      var outerRuns = 0;
+      final outer = Computed(
+        () {
+          outerRuns++;
+          return inner.value;
+        },
+        context: context,
+        keepAlive: true,
+      );
+      outer.value;
+      runInAction(() => a.value = 2, context: context);
+      outer.value;
+      runInAction(() => a.value = 3, context: context);
+      outer.value;
+      // inner stays true, so outer has no reason to run again.
+      expect(outerRuns, 1);
+    });
+
+    group('leaves a dropped computed readable', () {
+      // Leaves inner stale and no longer observed by the computed that
+      // dropped it.
+      Observable<bool> dropStale(
+        ReactiveContext context,
+        Observable<int> a,
+        Computed<Object?> inner,
+      ) {
+        final flip = Observable(false, context: context);
+        final outer = Computed(
+          () => flip.value ? 0 : inner.value,
+          context: context,
+          keepAlive: true,
+        );
+        runInAction(() => outer.value, context: context);
+        runInAction(() {
+          flip.value = true;
+          a.value = 2;
+        }, context: context);
+        outer.value;
+        return flip;
+      }
+
+      test('at the top level', () {
+        final context = ReactiveContext();
+        final a = Observable(1, context: context);
+        final inner = Computed(() => a.value, context: context);
+        dropStale(context, a, inner);
+        expect(inner.value, 2);
+      });
+
+      test('at the top level when its value is nullable', () {
+        final context = ReactiveContext();
+        final a = Observable(1, context: context);
+        final inner = Computed<int?>(() => a.value, context: context);
+        dropStale(context, a, inner);
+        expect(inner.value, 2);
+      });
+
+      test('while another computed is tracked', () {
+        final context = ReactiveContext();
+        final a = Observable(1, context: context);
+        final inner = Computed(() => a.value, context: context);
+        final flip = dropStale(context, a, inner);
+        final reader = Computed(
+          () => flip.value ? inner.value : 0,
+          context: context,
+          keepAlive: true,
+        );
+        expect(reader.value, 2);
+      });
+    });
+  });
 }
