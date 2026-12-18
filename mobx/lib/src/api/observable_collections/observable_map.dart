@@ -112,7 +112,7 @@ class ObservableMap<K, V>
       late final Atom created;
       created = Atom(
         context: _context,
-        name: '$name[$key]',
+        name: _memberAtomName(name, key),
         onUnobserved: () {
           final current = owner._keyAtomsField;
           if (current != null && identical(current[key], created)) {

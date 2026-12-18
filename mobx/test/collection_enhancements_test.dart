@@ -117,6 +117,24 @@ void main() {
 
       d();
     });
+
+    test('reading a key neither calls its toString nor tracks what it reads', () {
+      final label = Observable('a');
+      final key = _Member(label);
+      final map = ObservableMap<_Member, int>.of({key: 1});
+      var runs = 0;
+      final d = autorun((_) {
+        map.containsKey(key);
+        map[key];
+        runs++;
+      });
+
+      runInAction(() => label.value = 'b');
+
+      expect(key.toStringCalls, equals(0));
+      expect(runs, equals(1));
+      d();
+    });
   });
 
   group('Fine-grained ObservableSet tracking', () {
@@ -177,6 +195,23 @@ void main() {
       for (final d in disposers) {
         d();
       }
+    });
+
+    test('reading an element neither calls its toString nor tracks what it reads', () {
+      final label = Observable('a');
+      final element = _Member(label);
+      final set = ObservableSet<_Member>.of([element]);
+      var runs = 0;
+      final d = autorun((_) {
+        set.contains(element);
+        runs++;
+      });
+
+      runInAction(() => label.value = 'b');
+
+      expect(element.toStringCalls, equals(0));
+      expect(runs, equals(1));
+      d();
     });
   });
 
@@ -300,4 +335,19 @@ void main() {
       expect(queueEvents[1].operation, equals(OperationType.remove));
     });
   });
+}
+
+/// A collection member whose string form reads an observable, like the
+/// `toString` that mobx_codegen generates for stores.
+class _Member {
+  _Member(this.label);
+
+  final Observable<String> label;
+  var toStringCalls = 0;
+
+  @override
+  String toString() {
+    toStringCalls++;
+    return 'Member(${label.value})';
+  }
 }

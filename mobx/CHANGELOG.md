@@ -1,3 +1,7 @@
+## 2.8.2
+
+ - **FIX**(mobx): stop calling `toString` on `ObservableSet` elements and `ObservableMap` keys to name their tracking atoms. The atom is created on the first read inside a derivation, so the call could be expensive, for example a store's generated `toString` walking a graph of stores, and every observable it read became a dependency of that derivation. Atoms of other members are now named after their type and identity hash; `null`, booleans, numbers, strings and enums keep their value in the name.
+
 ## 2.8.1
 
  - **DOCS**(mobx): overhaul package README with reactive architecture diagrams (`mobx-reactive-flow.svg`, `mobx-fine-grained-collections.svg`, `mobx-computed-async.svg`), core vocabulary glossary, Dart 3 examples for MobX 2.8 features, and updated `mobx.vyuh.tech` links and `for-the-badge` badges.

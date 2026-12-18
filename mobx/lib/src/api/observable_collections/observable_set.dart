@@ -115,7 +115,7 @@ class ObservableSet<T>
       late final Atom created;
       created = Atom(
         context: _context,
-        name: '$name[$element]',
+        name: _memberAtomName(name, element),
         onUnobserved: () {
           final current = owner._elementAtomsField;
           if (current != null && identical(current[element], created)) {
