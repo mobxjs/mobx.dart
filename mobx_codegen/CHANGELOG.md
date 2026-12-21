@@ -1,3 +1,7 @@
+## 2.8.2
+
+- **FIX**: pass `useDeepEquality` through generated regular and late observable setters.
+
 ## 2.8.1
 
 - Allow analyzer 14 again and restore wider dependency ranges (#1086)

@@ -44,7 +44,7 @@ mixin _$TestStore on _TestStore, Store {
   set field1(String value) {
     _$field1Atom.reportWrite(value, super.field1, () {
       super.field1 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$field2Atom = Atom(name: '_TestStore.field2', context: context);
@@ -59,7 +59,7 @@ mixin _$TestStore on _TestStore, Store {
   set field2(String? value) {
     _$field2Atom.reportWrite(value, super.field2, () {
       super.field2 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$stuffAtom = Atom(name: '_TestStore.stuff', context: context);
@@ -74,7 +74,7 @@ mixin _$TestStore on _TestStore, Store {
   set stuff(String value) {
     _$stuffAtom.reportWrite(value, super.stuff, () {
       super.stuff = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$alwaysAtom = Atom(name: '_TestStore.always', context: context);
@@ -87,9 +87,15 @@ mixin _$TestStore on _TestStore, Store {
 
   @override
   set always(String value) {
-    _$alwaysAtom.reportWrite(value, super.always, () {
-      super.always = value;
-    }, equals: observableAlwaysNotEqual);
+    _$alwaysAtom.reportWrite(
+      value,
+      super.always,
+      () {
+        super.always = value;
+      },
+      equals: observableAlwaysNotEqual,
+      useDeepEquality: true,
+    );
   }
 
   late final _$customAtom = Atom(name: '_TestStore.custom', context: context);
@@ -102,9 +108,15 @@ mixin _$TestStore on _TestStore, Store {
 
   @override
   set custom(String value) {
-    _$customAtom.reportWrite(value, super.custom, () {
-      super.custom = value;
-    }, equals: customEquals);
+    _$customAtom.reportWrite(
+      value,
+      super.custom,
+      () {
+        super.custom = value;
+      },
+      equals: customEquals,
+      useDeepEquality: true,
+    );
   }
 
   late final _$batchItem1Atom = Atom(
@@ -122,7 +134,7 @@ mixin _$TestStore on _TestStore, Store {
   set batchItem1(String value) {
     _$batchItem1Atom.reportWrite(value, super.batchItem1, () {
       super.batchItem1 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$batchItem2Atom = Atom(
@@ -140,7 +152,7 @@ mixin _$TestStore on _TestStore, Store {
   set batchItem2(String value) {
     _$batchItem2Atom.reportWrite(value, super.batchItem2, () {
       super.batchItem2 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$batchItem3Atom = Atom(
@@ -158,7 +170,7 @@ mixin _$TestStore on _TestStore, Store {
   set batchItem3(String value) {
     _$batchItem3Atom.reportWrite(value, super.batchItem3, () {
       super.batchItem3 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$batchItem4Atom = Atom(
@@ -176,7 +188,7 @@ mixin _$TestStore on _TestStore, Store {
   set batchItem4(String value) {
     _$batchItem4Atom.reportWrite(value, super.batchItem4, () {
       super.batchItem4 = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$errorFieldAtom = Atom(
@@ -194,7 +206,7 @@ mixin _$TestStore on _TestStore, Store {
   set errorField(String value) {
     _$errorFieldAtom.reportWrite(value, super.errorField, () {
       super.errorField = value;
-    });
+    }, useDeepEquality: true);
   }
 
   late final _$lateFieldAtom = Atom(
@@ -220,6 +232,7 @@ mixin _$TestStore on _TestStore, Store {
         _lateFieldIsInitialized = true;
       },
       equals: _lateFieldIsInitialized ? null : observableAlwaysNotEqual,
+      useDeepEquality: true,
     );
   }
 
@@ -246,6 +259,7 @@ mixin _$TestStore on _TestStore, Store {
         _lateNullableFieldIsInitialized = true;
       },
       equals: _lateNullableFieldIsInitialized ? null : observableAlwaysNotEqual,
+      useDeepEquality: true,
     );
   }
 
@@ -276,6 +290,61 @@ mixin _$TestStore on _TestStore, Store {
       equals: _lateNullableUninitializedFieldIsInitialized
           ? null
           : observableAlwaysNotEqual,
+      useDeepEquality: true,
+    );
+  }
+
+  late final _$deepLateValuesAtom = Atom(
+    name: '_TestStore.deepLateValues',
+    context: context,
+  );
+
+  @override
+  List<int>? get deepLateValues {
+    _$deepLateValuesAtom.reportRead();
+    return super.deepLateValues;
+  }
+
+  bool _deepLateValuesIsInitialized = false;
+
+  @override
+  set deepLateValues(List<int>? value) {
+    _$deepLateValuesAtom.reportWrite(
+      value,
+      _deepLateValuesIsInitialized ? super.deepLateValues : null,
+      () {
+        super.deepLateValues = value;
+        _deepLateValuesIsInitialized = true;
+      },
+      equals: _deepLateValuesIsInitialized ? null : observableAlwaysNotEqual,
+      useDeepEquality: true,
+    );
+  }
+
+  late final _$shallowLateValuesAtom = Atom(
+    name: '_TestStore.shallowLateValues',
+    context: context,
+  );
+
+  @override
+  List<int>? get shallowLateValues {
+    _$shallowLateValuesAtom.reportRead();
+    return super.shallowLateValues;
+  }
+
+  bool _shallowLateValuesIsInitialized = false;
+
+  @override
+  set shallowLateValues(List<int>? value) {
+    _$shallowLateValuesAtom.reportWrite(
+      value,
+      _shallowLateValuesIsInitialized ? super.shallowLateValues : null,
+      () {
+        super.shallowLateValues = value;
+        _shallowLateValuesIsInitialized = true;
+      },
+      equals: _shallowLateValuesIsInitialized ? null : observableAlwaysNotEqual,
+      useDeepEquality: false,
     );
   }
 
@@ -378,6 +447,8 @@ errorField: ${errorField},
 lateField: ${lateField},
 lateNullableField: ${lateNullableField},
 lateNullableUninitializedField: ${lateNullableUninitializedField},
+deepLateValues: ${deepLateValues},
+shallowLateValues: ${shallowLateValues},
 fields: ${fields},
 fieldsKeepAlive: ${fieldsKeepAlive},
 batchedItems: ${batchedItems}

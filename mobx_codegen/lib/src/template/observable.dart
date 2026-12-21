@@ -65,7 +65,7 @@ class ObservableTemplate {
     $atomName.reportWrite(value, _${name}IsInitialized ? super.$name : null, () {
       super.$name = value;
       _${name}IsInitialized = true;
-    }, equals: _${name}IsInitialized ? ${equals?.name ?? 'null'} : observableAlwaysNotEqual);
+    }, equals: _${name}IsInitialized ? ${equals?.name ?? 'null'} : observableAlwaysNotEqual${useDeepEquality != null ? ', useDeepEquality: $useDeepEquality' : ''});
   }''';
     }
 
@@ -79,7 +79,8 @@ class ObservableTemplate {
   }
 
   @override
-  String toString() => """
+  String toString() =>
+      """
   late final $atomName = Atom(name: '${storeTemplate.parentTypeName}.$name', context: context);
 
 ${_buildGetters()}

@@ -1,3 +1,14 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format width=80
+
+part of 'generator_sample.dart';
+
+// **************************************************************************
+// StoreGenerator
+// **************************************************************************
+
+// ignore_for_file: non_constant_identifier_names, unnecessary_brace_in_string_interps, unnecessary_lambdas, prefer_expression_function_bodies, lines_longer_than_80_chars, avoid_as, avoid_annotating_with_dynamic, no_leading_underscores_for_local_identifiers
+
 mixin _$AnnotationsTestClass on AnnotationsTestClassBase, Store {
   late final _$fooAtom = Atom(
     name: 'AnnotationsTestClassBase.foo',
@@ -14,7 +25,7 @@ mixin _$AnnotationsTestClass on AnnotationsTestClassBase, Store {
   set foo(String value) {
     _$fooAtom.reportWrite(value, super.foo, () {
       super.foo = value;
-    });
+    }, useDeepEquality: true);
   }
 
   @override
