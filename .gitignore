@@ -108,6 +108,5 @@ docs/public/flutter/
 .pnpm-store/
 docs/public/gallery-app/
 
-# Local VitePress development cache and visual review captures.
+# Local VitePress development cache.
 docs/.vitepress/cache/
-docs/.impeccable/review/

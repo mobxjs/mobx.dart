@@ -242,7 +242,7 @@ abstract class _Todos with Store {
 
 ## Computed
 
-#### `Computed(T Function() fn, {String? name, ReactiveContext? context, EqualityComparer<T>? equals, bool? keepAlive, bool? requiresReaction, void Function()? onDispose})`
+#### `Computed(T Function() fn, {String? name, ReactiveContext? context, EqualityComparer<T>? equals, bool? keepAlive, bool? requiresReaction, void Function(T value)? onDispose})`
 
 - **`T Function() fn`**: the function which relies on observables to compute its
   value.
@@ -259,32 +259,33 @@ abstract class _Todos with Store {
   subscriptions and prevent leaks.
 - **`bool? requiresReaction`**: When `true` (or when enabled globally via
   `ReactiveConfig.requiresReaction`), reading `.value` outside an active
-  reaction throws a `MobXException` instead of silently recomputing uncached.
-- **`void Function()? onDispose`**: Lifecycle callback invoked when the computed
-  suspends (loses its last observer) or is explicitly disposed via
-  `computed.dispose()`.
+  reaction (when unobserved and not `keepAlive`) throws a `MobXException`
+  instead of silently recomputing uncached.
+- **`void Function(T value)? onDispose`**: Lifecycle callback invoked with the
+  previous value whenever the computed produces a new value, suspends (loses its
+  last observer), or is explicitly disposed via `computed.dispose()`.
 
 **Computed-s** form the derived state of your application. They depend on other
 observables or `computed` for their value. Any time the depending-observables
 change, they will recompute their new value. Computed-s are also smart and
-**cache** their previous value. Only when the computed-value is different from
-the cached-value, will they fire notifications. This behavior is key to ensure
-the connected reactions don't execute unnecessarily.
+**cache** their previous value while observed. Only when the computed-value is
+different from the cached-value, will they fire notifications. This behavior is
+key to ensure the connected reactions don't execute unnecessarily.
 
 :::info
 
-#### Caching
+#### Caching & Reading Outside Reactions
 
-The caching behavior is only for _notifications_ and **not** for the _value_.
-Calling a computed property will always evaluate and return the value. There is
-no caching on the computation itself. However, notifications fire only when the
-computed value is different from the previous one. This is where the caching
-behavior applies.
+A `Computed` caches its value whenever it has active observers (such as an
+`autorun`, `reaction`, `Observer`, or another observed `Computed`) or when
+`keepAlive: true` is set. When completely unobserved and not `keepAlive`,
+reading `.value` performs an uncached recomputation—unless `requiresReaction` is
+enabled, in which case it throws a `MobXException`.
 
-It can be overridden by setting the annotation with the `keepAlive` option or by
-creating a no-op `autorun(() { someComputed })`, which can be nicely cleaned up
-later if needed. Note that both solutions have the risk of creating memory
-leaks. Changing the default behavior here is an anti-pattern.
+Reading an observed or `keepAlive` `Computed` outside an action or reaction (for
+example from a plain Flutter `CustomPainter` or an event callback) safely
+re-tracks its dependencies inside a batch when stale, keeping nested `Computed`
+dependencies and unobservations consistent.
 
 :::
 

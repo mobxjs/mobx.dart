@@ -30,7 +30,8 @@ stop();
 
 - **Point reads (`map[key]`, `map.containsKey(key)`, `set.contains(element)`)** subscribe only to that key or element. Mutating a different key or element does **not** invalidate unrelated observers.
 - **Structural reads (`length`, `keys`, `values`, `entries`, iteration)** subscribe to structural changes (additions, removals, `clear()`), not in-place value updates on existing keys.
-- **Custom equality (`equals`)**: Pass `equals:` to `ObservableMap` or `ObservableList` to suppress redundant notifications when a replacement value compares equal to the existing entry.
+- **Safe store keys & elements**: Per-key and per-element atoms format primitives and enums by value and name all other objects by `runtimeType#identityHash`—never calling arbitrary `toString()` during tracking. That keeps `@store` instances (whose generated `toString()` reads observable fields) safe to use as map keys or set elements without introducing hidden dependencies.
+- **Custom equality (`equals`) & comparators (`compare`)**: Pass `equals:` to `ObservableList`, `ObservableMap`, `ObservableSet`, or `ObservableQueue` to suppress redundant notifications when values compare equal. `ObservableMap.splayTreeMapFrom` and `ObservableSet.splayTreeSetFrom` with a custom `compare` (as well as `ObservableSet` with custom `equals`) automatically fall back to collection-level tracking so updates via compare-equivalent keys or elements always notify observers.
 - Collection wrappers do not recursively convert nested objects into observables; put observable fields on nested item models when item-level fields also change.
 
 ```dart

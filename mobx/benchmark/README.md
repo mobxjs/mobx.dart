@@ -82,10 +82,7 @@ run the full upstream suite through `workflow_dispatch` with `full=true`.
 It uploads reports; shared-runner timings are informational. Existing core CI
 continues to run the complete test suite and static analysis.
 
-All original audit specifications now pass. The regular suite includes `regressions/audit_correctness_test.dart`, with 33 async, stream, disposal, context, interceptor, and cast-view checks. Historical failures remain documented in `tool/audit/`; see [the resolved audit](../tool/audit/RESOLVED.md).
-
-Measured local before/after reports and their limitations are recorded in
-[`results/`](results/README.md).
+The regular suite also includes `regressions/audit_correctness_test.dart`, with 33 async, stream, disposal, context, interceptor, and cast-view checks.
 
 **Release Wasm and browser correctness**
 

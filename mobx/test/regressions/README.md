@@ -9,6 +9,3 @@ They run with `dart test` and through `test/all_tests.dart` for coverage and Was
   error recovery, duplicate reads, disposal, and generated graph checks.
 - `collection_mutation_test.dart`: filtering, coherent batching, notifications,
   and mutation error paths.
-
-Historical audit notes and before-fix outputs live in `tool/audit/`; the maintained
-regression tests live here.

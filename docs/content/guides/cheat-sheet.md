@@ -21,8 +21,7 @@ The main MobX package that includes `Observables`, `Actions`, and `Reactions`
 
 2. <PubBadge name="flutter_mobx" />
 
-Provides the `Observer` widget that auto-renders when the tracked observables
-change.
+Provides the `Observer` widget, `ObserverCustomPainter`, and `ReactionBuilder` that auto-render or repaint when tracked observables change.
 
 3. <PubBadge name="mobx_codegen" />
 
@@ -131,12 +130,14 @@ These include:
 - `ObservableList<T>`
 - `ObservableSet<T>`
 - `ObservableMap<K,V>`
+- `ObservableQueue<T>`
 - `ObservableFuture<T>`
 - `ObservableStream<T>`
+- `ComputedAsync<T>`
 
 :::info Reactive Extensions
 
-You can convert plain `List`, `Map`, `Set`, `Future` and `Stream` instances into
+You can convert plain `List`, `Map`, `Set`, `Queue`, `Future` and `Stream` instances into
 an observable version with the `asObservable()` extension method. For example,
 in the code-snippet above, you could do:
 
