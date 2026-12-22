@@ -653,6 +653,17 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "janiselfert",
+      "name": "janiselfert",
+      "avatar_url": "https://avatars.githubusercontent.com/u/58039295?v=4",
+      "profile": "https://github.com/janiselfert",
+      "contributions": [
+        "bug",
+        "code",
+        "test"
+      ]
     }
   ],
   "contributorsPerLine": 7,
