@@ -75,66 +75,99 @@ void main() {
       d();
     });
 
-    test('scales to 1,000 keyed observers with only 1 notification per write', () {
-      final map = ObservableMap<int, int>.of({
-        for (var i = 0; i < 1000; i++) i: i,
-      });
-      var totalRuns = 0;
-      final disposers = <ReactionDisposer>[];
+    test(
+      'scales to 1,000 keyed observers with only 1 notification per write',
+      () {
+        final map = ObservableMap<int, int>.of({
+          for (var i = 0; i < 1000; i++) i: i,
+        });
+        var totalRuns = 0;
+        final disposers = <ReactionDisposer>[];
 
-      for (var i = 0; i < 1000; i++) {
-        disposers.add(
-          autorun((_) {
-            map[i];
-            totalRuns++;
-          }),
-        );
-      }
-      expect(totalRuns, equals(1000));
+        for (var i = 0; i < 1000; i++) {
+          disposers.add(
+            autorun((_) {
+              map[i];
+              totalRuns++;
+            }),
+          );
+        }
+        expect(totalRuns, equals(1000));
 
-      totalRuns = 0;
-      runInAction(() => map[42] = 9999);
-      expect(totalRuns, equals(1));
+        totalRuns = 0;
+        runInAction(() => map[42] = 9999);
+        expect(totalRuns, equals(1));
 
-      for (final d in disposers) {
+        for (final d in disposers) {
+          d();
+        }
+      },
+    );
+
+    test(
+      'forEach and values still react to value updates on existing keys',
+      () {
+        final map = ObservableMap<String, int>.of({'a': 1, 'b': 2});
+        var sum = 0;
+
+        final d = autorun((_) {
+          var total = 0;
+          map.forEach((_, v) => total += v);
+          sum = total;
+        });
+        expect(sum, equals(3));
+
+        runInAction(() => map['a'] = 10);
+        expect(sum, equals(12));
+
         d();
-      }
-    });
+      },
+    );
 
-    test('forEach and values still react to value updates on existing keys', () {
-      final map = ObservableMap<String, int>.of({'a': 1, 'b': 2});
-      var sum = 0;
+    test(
+      'reading a key neither calls its toString nor tracks what it reads',
+      () {
+        final label = Observable('a');
+        final key = _Member(label);
+        final map = ObservableMap<_Member, int>.of({key: 1});
+        var runs = 0;
+        final d = autorun((_) {
+          map.containsKey(key);
+          map[key];
+          runs++;
+        });
 
-      final d = autorun((_) {
-        var total = 0;
-        map.forEach((_, v) => total += v);
-        sum = total;
-      });
-      expect(sum, equals(3));
+        runInAction(() => label.value = 'b');
 
-      runInAction(() => map['a'] = 10);
-      expect(sum, equals(12));
+        expect(key.toStringCalls, equals(0));
+        expect(runs, equals(1));
+        d();
+      },
+    );
 
-      d();
-    });
+    test(
+      'splayTreeMapFrom with custom compare notifies on equivalent key updates',
+      () {
+        final map = ObservableMap<String, int>.splayTreeMapFrom({
+          'foo': 1,
+        }, compare: (a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+        int? observed;
+        var runs = 0;
+        final d = autorun((_) {
+          observed = map['foo'];
+          runs++;
+        });
 
-    test('reading a key neither calls its toString nor tracks what it reads', () {
-      final label = Observable('a');
-      final key = _Member(label);
-      final map = ObservableMap<_Member, int>.of({key: 1});
-      var runs = 0;
-      final d = autorun((_) {
-        map.containsKey(key);
-        map[key];
-        runs++;
-      });
+        expect(observed, equals(1));
+        expect(runs, equals(1));
 
-      runInAction(() => label.value = 'b');
+        runInAction(() => map['FOO'] = 2);
 
-      expect(key.toStringCalls, equals(0));
-      expect(runs, equals(1));
-      d();
-    });
+        expect(observed, equals(2));
+        expect(runs, equals(2));
+        d();
+      },
+    );
   });
 
   group('Fine-grained ObservableSet tracking', () {
@@ -173,167 +206,212 @@ void main() {
       d2();
     });
 
-    test('scales to 1,000 membership observers with only 1 notification per toggle', () {
-      final set = ObservableSet<int>();
-      var totalRuns = 0;
-      final disposers = <ReactionDisposer>[];
+    test(
+      'scales to 1,000 membership observers with only 1 notification per toggle',
+      () {
+        final set = ObservableSet<int>();
+        var totalRuns = 0;
+        final disposers = <ReactionDisposer>[];
 
-      for (var i = 0; i < 1000; i++) {
-        disposers.add(
-          autorun((_) {
-            set.contains(i);
-            totalRuns++;
-          }),
-        );
-      }
-      expect(totalRuns, equals(1000));
+        for (var i = 0; i < 1000; i++) {
+          disposers.add(
+            autorun((_) {
+              set.contains(i);
+              totalRuns++;
+            }),
+          );
+        }
+        expect(totalRuns, equals(1000));
 
-      totalRuns = 0;
-      runInAction(() => set.add(500));
-      expect(totalRuns, equals(1));
+        totalRuns = 0;
+        runInAction(() => set.add(500));
+        expect(totalRuns, equals(1));
 
-      for (final d in disposers) {
+        for (final d in disposers) {
+          d();
+        }
+      },
+    );
+
+    test(
+      'reading an element neither calls its toString nor tracks what it reads',
+      () {
+        final label = Observable('a');
+        final element = _Member(label);
+        final set = ObservableSet<_Member>.of([element]);
+        var runs = 0;
+        final d = autorun((_) {
+          set.contains(element);
+          runs++;
+        });
+
+        runInAction(() => label.value = 'b');
+
+        expect(element.toStringCalls, equals(0));
+        expect(runs, equals(1));
         d();
-      }
-    });
+      },
+    );
 
-    test('reading an element neither calls its toString nor tracks what it reads', () {
-      final label = Observable('a');
-      final element = _Member(label);
-      final set = ObservableSet<_Member>.of([element]);
-      var runs = 0;
-      final d = autorun((_) {
-        set.contains(element);
-        runs++;
-      });
+    test(
+      'splayTreeSetFrom with custom compare notifies on equivalent element updates',
+      () {
+        final set = ObservableSet<String>.splayTreeSetFrom(
+          const <String>[],
+          compare: (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+        );
+        var hasFoo = false;
+        var runs = 0;
+        final d = autorun((_) {
+          hasFoo = set.contains('foo');
+          runs++;
+        });
 
-      runInAction(() => label.value = 'b');
+        expect(hasFoo, isFalse);
+        expect(runs, equals(1));
 
-      expect(element.toStringCalls, equals(0));
-      expect(runs, equals(1));
-      d();
-    });
+        runInAction(() => set.add('FOO'));
+        expect(hasFoo, isTrue);
+        expect(runs, equals(2));
+
+        runInAction(() => set.remove('FoO'));
+        expect(hasFoo, isFalse);
+        expect(runs, equals(3));
+        d();
+      },
+    );
   });
 
   group('Custom equals on observable collections', () {
-    test('ObservableList suppresses notifications when custom equals returns true', () {
-      final list = ObservableList<String>.of(
-        ['hello'],
-        equals: (a, b) => a?.toLowerCase() == b?.toLowerCase(),
-      );
-      var runs = 0;
-      final d = autorun((_) {
-        list.first;
-        runs++;
-      });
-      expect(runs, equals(1));
+    test(
+      'ObservableList suppresses notifications when custom equals returns true',
+      () {
+        final list = ObservableList<String>.of([
+          'hello',
+        ], equals: (a, b) => a?.toLowerCase() == b?.toLowerCase());
+        var runs = 0;
+        final d = autorun((_) {
+          list.first;
+          runs++;
+        });
+        expect(runs, equals(1));
 
-      runInAction(() => list[0] = 'HELLO');
-      expect(runs, equals(1));
+        runInAction(() => list[0] = 'HELLO');
+        expect(runs, equals(1));
 
-      runInAction(() => list.first = 'hElLo');
-      expect(runs, equals(1));
+        runInAction(() => list.first = 'hElLo');
+        expect(runs, equals(1));
 
-      runInAction(() => list[0] = 'world');
-      expect(runs, equals(2));
+        runInAction(() => list[0] = 'world');
+        expect(runs, equals(2));
 
-      d();
-    });
+        d();
+      },
+    );
 
-    test('ObservableMap suppresses notifications when custom equals returns true', () {
-      final map = ObservableMap<String, String>.of(
-        {'k': 'abc'},
-        equals: (a, b) => a?.toLowerCase() == b?.toLowerCase(),
-      );
-      var runs = 0;
-      final d = autorun((_) {
-        map['k'];
-        runs++;
-      });
-      expect(runs, equals(1));
+    test(
+      'ObservableMap suppresses notifications when custom equals returns true',
+      () {
+        final map = ObservableMap<String, String>.of({
+          'k': 'abc',
+        }, equals: (a, b) => a?.toLowerCase() == b?.toLowerCase());
+        var runs = 0;
+        final d = autorun((_) {
+          map['k'];
+          runs++;
+        });
+        expect(runs, equals(1));
 
-      runInAction(() => map['k'] = 'ABC');
-      expect(runs, equals(1));
+        runInAction(() => map['k'] = 'ABC');
+        expect(runs, equals(1));
 
-      runInAction(() => map['k'] = 'xyz');
-      expect(runs, equals(2));
+        runInAction(() => map['k'] = 'xyz');
+        expect(runs, equals(2));
 
-      d();
-    });
+        d();
+      },
+    );
 
-    test('ObservableSet honors custom equals for add, contains, lookup, and remove', () {
-      final set = ObservableSet<String>.of(
-        ['Apple', 'apple'],
-        equals: (a, b) => a?.toLowerCase() == b?.toLowerCase(),
-      );
+    test(
+      'ObservableSet honors custom equals for add, contains, lookup, and remove',
+      () {
+        final set = ObservableSet<String>.of([
+          'Apple',
+          'apple',
+        ], equals: (a, b) => a?.toLowerCase() == b?.toLowerCase());
 
-      expect(set.length, equals(1));
-      expect(set.contains('APPLE'), isTrue);
-      expect(set.lookup('APPLE'), equals('Apple'));
-      expect(set.add('aPpLe'), isFalse);
-      expect(set.remove('APPLE'), isTrue);
-      expect(set.isEmpty, isTrue);
-    });
+        expect(set.length, equals(1));
+        expect(set.contains('APPLE'), isTrue);
+        expect(set.lookup('APPLE'), equals('Apple'));
+        expect(set.add('aPpLe'), isFalse);
+        expect(set.remove('APPLE'), isTrue);
+        expect(set.isEmpty, isTrue);
+      },
+    );
   });
 
   group('Collection Spy Events', () {
-    test('emits spy events for ObservableList, ObservableMap, ObservableSet, and ObservableQueue', () {
-      final context = ReactiveContext(
-        config: ReactiveConfig(
-          isSpyEnabled: true,
-          writePolicy: ReactiveWritePolicy.never,
-        ),
-      );
-      final events = <SpyEvent>[];
-      final disposeSpy = context.spy(events.add);
+    test(
+      'emits spy events for ObservableList, ObservableMap, ObservableSet, and ObservableQueue',
+      () {
+        final context = ReactiveContext(
+          config: ReactiveConfig(
+            isSpyEnabled: true,
+            writePolicy: ReactiveWritePolicy.never,
+          ),
+        );
+        final events = <SpyEvent>[];
+        final disposeSpy = context.spy(events.add);
 
-      final list = ObservableList<int>(context: context, name: 'myList');
-      list.add(1);
-      list[0] = 2;
-      list.clear();
+        final list = ObservableList<int>(context: context, name: 'myList');
+        list.add(1);
+        list[0] = 2;
+        list.clear();
 
-      final map = ObservableMap<String, int>(context: context, name: 'myMap');
-      map['a'] = 1;
-      map['a'] = 2;
-      map.remove('a');
+        final map = ObservableMap<String, int>(context: context, name: 'myMap');
+        map['a'] = 1;
+        map['a'] = 2;
+        map.remove('a');
 
-      final set = ObservableSet<int>(context: context, name: 'mySet');
-      set.add(10);
-      set.remove(10);
+        final set = ObservableSet<int>(context: context, name: 'mySet');
+        set.add(10);
+        set.remove(10);
 
-      final queue = ObservableQueue<int>(context: context, name: 'myQueue');
-      queue.add(5);
-      queue.removeFirst();
+        final queue = ObservableQueue<int>(context: context, name: 'myQueue');
+        queue.add(5);
+        queue.removeFirst();
 
-      disposeSpy();
+        disposeSpy();
 
-      final listEvents = events.whereType<ObservableListSpyEvent>().toList();
-      expect(listEvents.length, equals(3));
-      expect(listEvents[0].operation, equals(OperationType.add));
-      expect(listEvents[1].operation, equals(OperationType.update));
-      expect(listEvents[2].operation, equals(OperationType.remove));
+        final listEvents = events.whereType<ObservableListSpyEvent>().toList();
+        expect(listEvents.length, equals(3));
+        expect(listEvents[0].operation, equals(OperationType.add));
+        expect(listEvents[1].operation, equals(OperationType.update));
+        expect(listEvents[2].operation, equals(OperationType.remove));
 
-      final mapEvents = events.whereType<ObservableMapSpyEvent>().toList();
-      expect(mapEvents.length, equals(3));
-      expect(mapEvents[0].operation, equals(OperationType.add));
-      expect(mapEvents[0].key, equals('a'));
-      expect(mapEvents[1].operation, equals(OperationType.update));
-      expect(mapEvents[1].oldValue, equals(1));
-      expect(mapEvents[1].newValue, equals(2));
-      expect(mapEvents[2].operation, equals(OperationType.remove));
+        final mapEvents = events.whereType<ObservableMapSpyEvent>().toList();
+        expect(mapEvents.length, equals(3));
+        expect(mapEvents[0].operation, equals(OperationType.add));
+        expect(mapEvents[0].key, equals('a'));
+        expect(mapEvents[1].operation, equals(OperationType.update));
+        expect(mapEvents[1].oldValue, equals(1));
+        expect(mapEvents[1].newValue, equals(2));
+        expect(mapEvents[2].operation, equals(OperationType.remove));
 
-      final setEvents = events.whereType<ObservableSetSpyEvent>().toList();
-      expect(setEvents.length, equals(2));
-      expect(setEvents[0].operation, equals(OperationType.add));
-      expect(setEvents[0].value, equals(10));
-      expect(setEvents[1].operation, equals(OperationType.remove));
+        final setEvents = events.whereType<ObservableSetSpyEvent>().toList();
+        expect(setEvents.length, equals(2));
+        expect(setEvents[0].operation, equals(OperationType.add));
+        expect(setEvents[0].value, equals(10));
+        expect(setEvents[1].operation, equals(OperationType.remove));
 
-      final queueEvents = events.whereType<ObservableQueueSpyEvent>().toList();
-      expect(queueEvents.length, equals(2));
-      expect(queueEvents[0].operation, equals(OperationType.add));
-      expect(queueEvents[0].value, equals(5));
-      expect(queueEvents[1].operation, equals(OperationType.remove));
-    });
+        final queueEvents =
+            events.whereType<ObservableQueueSpyEvent>().toList();
+        expect(queueEvents.length, equals(2));
+        expect(queueEvents[0].operation, equals(OperationType.add));
+        expect(queueEvents[0].value, equals(5));
+        expect(queueEvents[1].operation, equals(OperationType.remove));
+      },
+    );
   });
 }
 

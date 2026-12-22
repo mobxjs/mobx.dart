@@ -55,6 +55,7 @@ class ObservableSet<T>
          ),
          name,
          equals,
+         enableFineGrainedTracking: equals == null && compare == null,
        );
 
   ObservableSet._wrap(
@@ -72,12 +73,14 @@ class ObservableSet<T>
     this._context,
     Set<T> wrapped,
     String? name,
-    EqualityComparer<T>? equals,
-  ) : _atom = _observableSetAtom(_context, name),
-      _set = wrapped,
-      _equals = equals,
-      _enableFineGrainedTracking = equals == null,
-      _elementAtomOwner = null;
+    EqualityComparer<T>? equals, {
+    bool? enableFineGrainedTracking,
+  }) : _atom = _observableSetAtom(_context, name),
+       _set = wrapped,
+       _equals = equals,
+       _enableFineGrainedTracking =
+           enableFineGrainedTracking ?? (equals == null),
+       _elementAtomOwner = null;
 
   static Set<T> _dedupSet<T>(Iterable<T> other, EqualityComparer<T> equals) {
     final result = <T>{};
@@ -342,8 +345,7 @@ class ObservableSet<T>
     _context,
     _atom,
     _set.cast<R>(),
-    equals:
-        _equals == null ? null : (R? a, R? b) => _equals(a as T?, b as T?),
+    equals: _equals == null ? null : (R? a, R? b) => _equals(a as T?, b as T?),
     enableFineGrainedTracking: _enableFineGrainedTracking,
     elementAtomOwner: _elementAtomOwner ?? this,
   );

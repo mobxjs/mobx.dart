@@ -1,3 +1,8 @@
+## 2.8.3
+
+ - **FIX**(mobx): re-track a computed inside a batch when it is read outside a reaction or action, as reactions already do (#1098). Keeps the in-batch hot path batch-free and captures the computed result before `endBatch()` so self-suspension cannot clear the return value.
+ - **FIX**(mobx): fall back to collection-level tracking in `ObservableMap.splayTreeMapFrom` and `ObservableSet.splayTreeSetFrom` when a custom `compare` callback is supplied, so updates using compare-equivalent keys/elements always notify observers.
+
 ## 2.8.2
 
  - **FIX**(mobx): stop calling `toString` on `ObservableSet` elements and `ObservableMap` keys to name their tracking atoms. The atom is created on the first read inside a derivation, so the call could be expensive, for example a store's generated `toString` walking a graph of stores, and every observable it read became a dependency of that derivation. Atoms of other members are now named after their type and identity hash; `null`, booleans, numbers, strings and enums keep their value in the name.

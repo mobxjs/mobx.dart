@@ -146,29 +146,19 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
       );
     }
 
-    if (!_context.isWithinBatch && !hasObservers && !_keepAlive) {
-      final requiresRxn = _requiresReaction ?? _context.config.requiresReaction;
-      if (requiresRxn && !_context.isComputingDerivation()) {
-        throw MobXException(
-          'Computed value "$name" cannot be read outside a reactive context when requiresReaction is true.',
-        );
-      }
-      if (_dependenciesState != DerivationState.upToDate &&
-          _context._shouldCompute(this)) {
-        _context.startBatch();
-        try {
-          _value = computeValue(track: false);
-        } finally {
-          _context.endBatch();
-        }
-      }
-    } else {
-      reportObserved();
-      if (_dependenciesState != DerivationState.upToDate &&
-          _context._shouldCompute(this)) {
-        if (_trackAndCompute()) {
+    final inBatch = _context.isWithinBatch;
+    if (!inBatch && !hasObservers && !_keepAlive) {
+      return _readUntracked();
+    }
+
+    reportObserved();
+    if (_dependenciesState != DerivationState.upToDate) {
+      if (inBatch || _context.isWithinBatch) {
+        if (_context._shouldCompute(this) && _trackAndCompute()) {
           _context._propagateChangeConfirmed(this);
         }
+      } else {
+        return _retrackInBatch();
       }
     }
 
@@ -178,6 +168,61 @@ class Computed<T> extends Atom implements Derivation, ObservableValue<T> {
     }
 
     return _value as T;
+  }
+
+  T _readUntracked() {
+    final requiresRxn = _requiresReaction ?? _context.config.requiresReaction;
+    if (requiresRxn && !_context.isComputingDerivation()) {
+      throw MobXException(
+        'Computed value "$name" cannot be read outside a reactive context when requiresReaction is true.',
+      );
+    }
+    if (_dependenciesState != DerivationState.upToDate &&
+        _context._shouldCompute(this)) {
+      T? result;
+      MobXCaughtException? error;
+      _context.startBatch();
+      try {
+        result = computeValue(track: false);
+        _value = result;
+        error = _errorValue;
+      } finally {
+        _context.endBatch();
+      }
+      if (error != null) {
+        Error.throwWithStackTrace(error, error._stackTrace);
+      }
+      return result as T;
+    }
+    final error = _errorValue;
+    if (error != null) {
+      Error.throwWithStackTrace(error, error._stackTrace);
+    }
+    return _value as T;
+  }
+
+  T _retrackInBatch() {
+    // Track inside a batch, as reactions do. Outside one, the computeds
+    // read here would take the untracked path above and never become
+    // dependencies, and those dropped by this run would stay pending
+    // unobservation until a later batch suspends them, possibly in the
+    // middle of their own untracked read.
+    T? result;
+    MobXCaughtException? error;
+    _context.startBatch();
+    try {
+      if (_context._shouldCompute(this) && _trackAndCompute()) {
+        _context._propagateChangeConfirmed(this);
+      }
+      result = _value;
+      error = _errorValue;
+    } finally {
+      _context.endBatch();
+    }
+    if (error != null) {
+      Error.throwWithStackTrace(error, error._stackTrace);
+    }
+    return result as T;
   }
 
   T? computeValue({required bool track}) {

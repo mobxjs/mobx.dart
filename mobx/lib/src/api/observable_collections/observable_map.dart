@@ -72,7 +72,7 @@ class ObservableMap<K, V>
        _atom = _observableMapAtom<K, V>(context, name),
        _map = SplayTreeMap.from(other, compare, isValidKey),
        _equals = equals,
-       _enableFineGrainedTracking = true,
+       _enableFineGrainedTracking = compare == null,
        _keyAtomOwner = null;
 
   ObservableMap._wrap(
